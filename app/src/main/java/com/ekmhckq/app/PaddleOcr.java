@@ -36,7 +36,9 @@ public class PaddleOcr {
 		try {
 			env = OrtEnvironment.getEnvironment();
 			OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
-			opts.setIntraOpNumThreads(4);
+			int th = UiTheme.fastMode(c) ? UiTheme.maxThreads() : 4;
+			opts.setIntraOpNumThreads(th);
+			TranslateHelper.log("PaddleOCR 线程数=" + th);
 			det = env.createSession(copyAsset(c, "paddleocr/ch_PP-OCRv4_det_infer.onnx"), opts);
 			rec = env.createSession(copyAsset(c, "paddleocr/japan_rec.onnx"), opts);
 
