@@ -138,10 +138,10 @@ public class TranslateHelper {
 					LlamaBridge.generate(USER_PREFIX + "Hello" + USER_SUFFIX, 16);
 				} catch (Throwable ignored) { }
 			}
-			android.util.Log.d("EKTR", "llama load " + ok + " path=" + gguf);
+			log("llama load=" + ok + " path=" + gguf);
 			return ok;
 		} catch (Throwable t) {
-			android.util.Log.e("EKTR", "llama load failed: " + t);
+			log("llama load ERROR: " + t);
 			return false;
 		}
 	}
@@ -373,10 +373,10 @@ public class TranslateHelper {
 			try {
 				String prompt = USER_PREFIX + text + USER_SUFFIX;
 				String r = LlamaBridge.generate(prompt, 160);
-				android.util.Log.d("EKTR", "hy: " + text + " -> " + r);
+				log("hy(" + llamaReady + "): " + text + " -> " + r);
 				if (r != null && !r.trim().isEmpty()) return r.trim();
 			} catch (Throwable t) {
-				android.util.Log.e("EKTR", "hy failed: " + t);
+				log("hy ERROR: " + t);
 			}
 		}
 		if (tr == null) return null;
