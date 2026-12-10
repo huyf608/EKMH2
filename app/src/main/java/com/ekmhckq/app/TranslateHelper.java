@@ -134,14 +134,12 @@ public class TranslateHelper {
 
 	private static TextRecognizer buildJa() {
 		try {
-			Class<?> c = Class.forName(
-					"com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions$Builder");
-			Object opt = c.getMethod("build").invoke(c.getDeclaredConstructor().newInstance());
-			if (opt instanceof TextRecognizerOptions) {
-				return TextRecognition.getClient((TextRecognizerOptions) opt);
-			}
-		} catch (Throwable ignored) { }
-		return null;
+			return TextRecognition.getClient(
+					new com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions.Builder().build());
+		} catch (Throwable t) {
+			android.util.Log.e("EKTR", "日文识别器创建失败: " + t);
+			return null;
+		}
 	}
 
 	/** 逐张翻译；返回译文文件列表（顺序与入参一致） */
