@@ -188,9 +188,18 @@ public class TranslateHelper {
 				if (zh == null || zh.trim().isEmpty()) continue;
 				statTranslated++;
 
-				canvas.drawRect(box.left, box.top, box.right, box.bottom, bg);
-				tp.setTextSize(Math.max(16f, box.height() * 0.72f));
-				drawWrapped(canvas, zh, box, tp);
+				// 行框往往比实际文字窄，向外扩一点，避免残留英文
+				int padL = Math.max(4, box.height() / 6);
+				int padR = Math.max(30, box.height());
+				int padV = Math.max(2, box.height() / 8);
+				Rect cover = new Rect(
+						Math.max(0, box.left - padL),
+						Math.max(0, box.top - padV),
+						Math.min(out.getWidth(), box.right + padR),
+						Math.min(out.getHeight(), box.bottom + padV));
+				canvas.drawRect(cover, bg);
+				tp.setTextSize(Math.max(16f, box.height() * 0.66f));
+				drawWrapped(canvas, zh, cover, tp);
 			}
 		}
 		if (scale != 1f) {
