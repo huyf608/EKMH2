@@ -197,6 +197,8 @@ public class PaddleOcr {
 		int horiz = 0;
 		for (Rect r : blocks) if (r.width() > r.height()) horiz++;
 		boolean horizontalPage = horiz * 2 > blocks.size();
+		TranslateHelper.log("页面判断: " + (horizontalPage ? "横排" : "竖排")
+				+ " (宽>高 " + horiz + "/" + blocks.size() + ")");
 		if (horizontalPage) {
 			return groupRows(blocks, w, h);
 		}
