@@ -214,9 +214,15 @@ public class TranslateHelper {
 		if (PaddleOcr.init(ctx)) {
 			pl = PaddleOcr.ocr(work);
 		}
+		int plLines = pl == null ? 0 : pl.size();
+		// Paddle 已经认出足够多的行就跳过 ML Kit，避免浪费时间等它下载模块
+		if (plLines >= 2) {
+			log("双识别：paddle=" + plLines + "，跳过 ML Kit");
+			return drawPaddleLines(work, pl, w, h, scale);
+		}
+
 		List<Text.TextBlock> blocks = recognize(latin, work);
 		int mlLines = countLines(blocks);
-		int plLines = pl == null ? 0 : pl.size();
 		log("双识别：paddle=" + plLines + " mlkit=" + mlLines);
 
 		if (plLines > mlLines && plLines > 0) {
