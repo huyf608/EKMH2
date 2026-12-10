@@ -8,6 +8,10 @@ add_library(llama SHARED IMPORTED)
 set_target_properties(llama PROPERTIES
     IMPORTED_LOCATION ${JNI_LIBS}/libllama.so)
 
+add_library(ggml SHARED IMPORTED)
+set_target_properties(ggml PROPERTIES
+    IMPORTED_LOCATION ${JNI_LIBS}/libggml.so)
+
 add_library(llama_bridge SHARED llama_bridge.cpp)
 target_include_directories(llama_bridge PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(llama_bridge llama android log dl)
+target_link_libraries(llama_bridge llama ggml android log dl)
