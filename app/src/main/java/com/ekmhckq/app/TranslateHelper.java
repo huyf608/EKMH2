@@ -212,24 +212,20 @@ public class TranslateHelper {
 			work = Bitmap.createScaledBitmap(src, (int) (w * scale), (int) (h * scale), true);
 		}
 
-		// 双识别：PaddleOCR（日文/竖排）与 ML Kit（英文）都跑，取行数多的
-		List<PaddleOcr.Line> pl = null;
-		if (PaddleOcr.init(ctx)) {
-			pl = PaddleOcr.ocr(work);
-		}
-		int plLines = pl == null ? 0 : pl.size();
-		// Paddle 已经认出足够多的行就跳过 ML Kit，避免浪费时间等它下载模块
-		if (plLines >= 2) {
-			log("双识别：paddle=" + plLines + "，跳过 ML Kit");
-			return drawPaddleLines(work, pl, w, h, scale);
-		}
-
-		List<Text.TextBlock> blocks = recognize(latin, work);
+		// 先让 ML Kit（拉丁/英文）快速试一次；认出英文就用它
+		List<Text.TextBlock> blocks = recognize(latin, work, 1);
 		int mlLines = countLines(blocks);
-		log("双识别：paddle=" + plLines + " mlkit=" + mlLines);
-
-		if (plLines > mlLines && plLines > 0) {
-			return drawPaddleLines(work, pl, w, h, scale);
+		if (mlLines >= 2 && latinRatio(blocks) > 0.6f) {
+			log("识别：ML Kit（英文）" + mlLines + " 行");
+			// 走 ML Kit 绘制流程
+		} else {
+			// 不是英文页 → 用 PaddleOCR（日文/竖排）
+			List<PaddleOcr.Line> pl = PaddleOcr.init(ctx) ? PaddleOcr.ocr(work) : null;
+			int plLines = pl == null ? 0 : pl.size();
+			log("识别：paddle=" + plLines + " mlkit=" + mlLines);
+			if (plLines > 0) {
+				return drawPaddleLines(work, pl, w, h, scale);
+			}
 		}
 		int rot = 0;
 		if (ja != null) {
@@ -298,6 +294,23 @@ public class TranslateHelper {
 			return back;
 		}
 		return out;
+	}
+
+	/** ML Kit 结果里拉丁字母的占比，用来判断是不是英文页 */
+	private static float latinRatio(List<Text.TextBlock> blocks) {
+		int latin = 0, total = 0;
+		for (Text.TextBlock b : blocks) {
+			for (Text.Line l : b.getLines()) {
+				String t = l.getText();
+				for (int i = 0; i < t.length(); i++) {
+					char ch = t.charAt(i);
+					if (ch == ' ') continue;
+					total++;
+					if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')) latin++;
+				}
+			}
+		}
+		return total == 0 ? 0f : (float) latin / total;
 	}
 
 	private static int countLines(List<Text.TextBlock> blocks) {
@@ -458,10 +471,14 @@ public class TranslateHelper {
 	}
 
 	private static List<Text.TextBlock> recognize(TextRecognizer r, Bitmap bmp) throws Exception {
+		return recognize(r, bmp, 24);
+	}
+
+	private static List<Text.TextBlock> recognize(TextRecognizer r, Bitmap bmp, int retries) throws Exception {
 		if (r == null) { log("recognizer == null"); return new ArrayList<Text.TextBlock>(); }
 
 		// 日文 OCR 模块是运行时下载的，下载期间会抛 "Waiting for the text optional module"
-		for (int attempt = 0; attempt < 24; attempt++) {
+		for (int attempt = 0; attempt < Math.max(1, retries); attempt++) {
 			final CountDownLatch latch = new CountDownLatch(1);
 			final List<Text.TextBlock> out = new ArrayList<Text.TextBlock>();
 			final Throwable[] err = new Throwable[1];
