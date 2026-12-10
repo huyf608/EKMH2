@@ -45,10 +45,29 @@ static llama_context *g_ctx   = nullptr;
 static const llama_vocab *g_vocab = nullptr;
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, jint nCtx, jint nThreads) {
+Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, jint nCtx, jint nThreads, jstring libDir) {
     const char *p = env->GetStringUTFChars(path, nullptr);
     llama_log_set(log_cb, nullptr);
-    ggml_backend_load_all();   // 在 libggml.so 里，扫描并注册 CPU 后端
+    // load_all 只扫系统路径，Android 的后端库在 APK 的 lib 目录，必须显式 load
+    if (libDir != nullptr) {
+        const char *dir = env->GetStringUTFChars(libDir, nullptr);
+        const char *names[] = {
+            "libggml-cpu-android_armv9.2_2.so", "libggml-cpu-android_armv9.2_1.so",
+            "libggml-cpu-android_armv9.0_1.so", "libggml-cpu-android_armv8.6_1.so",
+            "libggml-cpu-android_armv8.2_2.so", "libggml-cpu-android_armv8.2_1.so",
+            "libggml-cpu-android_armv8.0_1.so"
+        };
+        for (int i = 0; i < 7; i++) {
+            char full[512];
+            snprintf(full, sizeof full, "%s/%s", dir, names[i]);
+            ggml_backend_reg_t reg = ggml_backend_load(full);
+            char msg[600];
+            snprintf(msg, sizeof msg, "ggml_backend_load(%s) -> %p", names[i], (void*)reg);
+            bridge_log(msg);
+            if (reg != nullptr) break;
+        }
+        env->ReleaseStringUTFChars(libDir, dir);
+    }
     llama_backend_init();
     {
         size_t n = ggml_backend_dev_count();
