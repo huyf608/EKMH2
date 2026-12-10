@@ -50,32 +50,10 @@ Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, ji
     llama_log_set(log_cb, nullptr);
     // load_all 只扫系统路径，Android 的后端库在 APK 的 lib 目录，必须显式 load
     bridge_log("loadModel begin");
-    if (libDir == nullptr) {
-        bridge_log("nativeLibraryDir is NULL");
-    } else {
-        const char *dir = env->GetStringUTFChars(libDir, nullptr);
-        {
-            char m[600];
-            snprintf(m, sizeof m, "nativeLibraryDir = %s", dir);
-            bridge_log(m);
-        }
-        const char *names[] = {
-            "libggml-cpu-android_armv9.2_2.so", "libggml-cpu-android_armv9.2_1.so",
-            "libggml-cpu-android_armv9.0_1.so", "libggml-cpu-android_armv8.6_1.so",
-            "libggml-cpu-android_armv8.2_2.so", "libggml-cpu-android_armv8.2_1.so",
-            "libggml-cpu-android_armv8.0_1.so"
-        };
-        for (int i = 0; i < 7; i++) {
-            char full[512];
-            snprintf(full, sizeof full, "%s/%s", dir, names[i]);
-            ggml_backend_reg_t reg = ggml_backend_load(full);
-            char msg[600];
-            snprintf(msg, sizeof msg, "ggml_backend_load(%s) -> %p", names[i], (void*)reg);
-            bridge_log(msg);
-            if (reg != nullptr) break;
-        }
-        env->ReleaseStringUTFChars(libDir, dir);
-    }
+    // 注意：ggml_backend_load(完整路径) 会和腾讯后端库发生 ABI 冲突导致进程崩溃，
+    // 这里只做 dlopen（不注册），失败的 backend 由 llama 自己报错，不会闪退。
+    load_cpu_backends();
+    bridge_log("backend setup done");
     bridge_log("backend setup done");
     llama_backend_init();
     {
