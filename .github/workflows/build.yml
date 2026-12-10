@@ -13,13 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 获取支持 STQ1_0 的 llama.cpp（PR #22836）
+      - name: 获取 llama.cpp（官方 master，Q1_0 标准定义）
         run: |
           git clone --depth 1 https://github.com/ggml-org/llama.cpp app/src/main/cpp/llama.cpp
-          cd app/src/main/cpp/llama.cpp
-          git fetch --depth 1 origin pull/22836/head
-          git checkout FETCH_HEAD
-          git log --oneline -1
+          cd app/src/main/cpp/llama.cpp && git log --oneline -1
 
       - uses: actions/setup-java@v4
         with:
