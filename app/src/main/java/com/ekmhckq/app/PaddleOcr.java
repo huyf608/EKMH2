@@ -188,10 +188,18 @@ public class PaddleOcr {
 		return res;
 	}
 
-	/** 把连通域按列聚合（竖排文字的每一列是一个识别单元） */
+	/** 把连通域按列聚合（竖排）或按行聚合（横排） */
 	private static List<Rect> groupColumns(List<Rect> blocks, int w, int h) {
 		List<Rect> out = new ArrayList<Rect>();
 		if (blocks.isEmpty()) return out;
+
+		// 判断这一页主要是横排还是竖排：多数框宽度 > 高度就是横排
+		int horiz = 0;
+		for (Rect r : blocks) if (r.width() > r.height()) horiz++;
+		boolean horizontalPage = horiz * 2 > blocks.size();
+		if (horizontalPage) {
+			return groupRows(blocks, w, h);
+		}
 
 		// 按 left 排序，再按 x 邻近聚成列
 		List<Rect> sorted = new ArrayList<Rect>(blocks);
@@ -239,6 +247,45 @@ public class PaddleOcr {
 				TranslateHelper.log("跳过超大列 " + box);
 				continue;
 			}
+			out.add(box);
+		}
+		return out;
+	}
+
+	/** 横排页：按 y 重叠聚成行 */
+	private static List<Rect> groupRows(List<Rect> blocks, int w, int h) {
+		List<Rect> out = new ArrayList<Rect>();
+		List<Rect> sorted = new ArrayList<Rect>(blocks);
+		Collections.sort(sorted, new Comparator<Rect>() {
+			@Override public int compare(Rect a, Rect b) { return a.top - b.top; }
+		});
+		List<List<Rect>> rows = new ArrayList<List<Rect>>();
+		for (Rect r : sorted) {
+			boolean put = false;
+			for (List<Rect> row : rows) {
+				Rect last = row.get(row.size() - 1);
+				int overlapY = Math.min(last.bottom, r.bottom) - Math.max(last.top, r.top);
+				int minH = Math.min(last.height(), r.height());
+				if (overlapY > minH * 0.5f) { row.add(r); put = true; break; }
+			}
+			if (!put) {
+				List<Rect> row = new ArrayList<Rect>();
+				row.add(r);
+				rows.add(row);
+			}
+		}
+		for (List<Rect> row : rows) {
+			int l = Integer.MAX_VALUE, t = Integer.MAX_VALUE, rr = 0, b = 0;
+			for (Rect r : row) {
+				l = Math.min(l, r.left); t = Math.min(t, r.top);
+				rr = Math.max(rr, r.right); b = Math.max(b, r.bottom);
+			}
+			int padX = Math.max(3, (rr - l) / 40);
+			int padY = Math.max(2, (b - t) / 6);
+			l = Math.max(0, l - padX); rr = Math.min(w - 1, rr + padX);
+			t = Math.max(0, t - padY); b = Math.min(h - 1, b + padY);
+			Rect box = new Rect(l, t, rr, b);
+			if (box.width() > w * 0.98f && box.height() > h * 0.5f) continue;
 			out.add(box);
 		}
 		return out;
