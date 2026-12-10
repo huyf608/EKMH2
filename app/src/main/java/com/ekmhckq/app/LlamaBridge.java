@@ -4,6 +4,11 @@ package com.ekmhckq.app;
 public class LlamaBridge {
 
 	static {
+		// 按依赖顺序加载：ggml 系列先，llama 次之，桥最后
+		try { System.loadLibrary("omp"); } catch (Throwable ignored) { }
+		try { System.loadLibrary("ggml-base"); } catch (Throwable ignored) { }
+		try { System.loadLibrary("ggml"); } catch (Throwable ignored) { }
+		try { System.loadLibrary("llama"); } catch (Throwable ignored) { }
 		System.loadLibrary("llama_bridge");
 	}
 
