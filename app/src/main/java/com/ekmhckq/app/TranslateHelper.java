@@ -392,34 +392,36 @@ public class TranslateHelper {
 	}
 
 	private static List<Text.TextBlock> recognize(TextRecognizer r, Bitmap bmp) throws Exception {
-		final CountDownLatch latch = new CountDownLatch(1);
-		final List<Text.TextBlock> out = new ArrayList<Text.TextBlock>();
-		final Throwable[] err = new Throwable[1];
-		if (r == null) {
-			log("recognizer == null");
+		if (r == null) { log("recognizer == null"); return new ArrayList<Text.TextBlock>(); }
+
+		// 日文 OCR 模块是运行时下载的，下载期间会抛 "Waiting for the text optional module"
+		for (int attempt = 0; attempt < 24; attempt++) {
+			final CountDownLatch latch = new CountDownLatch(1);
+			final List<Text.TextBlock> out = new ArrayList<Text.TextBlock>();
+			final Throwable[] err = new Throwable[1];
+			long t0 = System.currentTimeMillis();
+			try {
+				r.process(InputImage.fromBitmap(bmp, 0))
+						.addOnSuccessListener(t -> { out.addAll(t.getTextBlocks()); latch.countDown(); })
+						.addOnFailureListener(e -> { err[0] = e; latch.countDown(); });
+			} catch (Throwable t) {
+				err[0] = t;
+				latch.countDown();
+			}
+			boolean done = latch.await(60, TimeUnit.SECONDS);
+			String msg = err[0] == null ? "" : String.valueOf(err[0]);
+			if (msg.contains("Waiting for the text optional module")) {
+				log("OCR 模块下载中（第 " + (attempt + 1) + " 次），等待 5 秒");
+				Thread.sleep(5000);
+				continue;
+			}
+			log("ocr done=" + done + " blocks=" + out.size()
+					+ " ms=" + (System.currentTimeMillis() - t0) + " err=" + err[0]);
+			if (err[0] != null) log("ocr FAILED: " + err[0]);
 			return out;
 		}
-		long t0 = System.currentTimeMillis();
-		try {
-			InputImage img = InputImage.fromBitmap(bmp, 0);
-			r.process(img)
-					.addOnSuccessListener(t -> {
-						out.addAll(t.getTextBlocks());
-						log("ocr ok blocks=" + t.getTextBlocks().size());
-						latch.countDown();
-					})
-					.addOnFailureListener(e -> {
-						err[0] = e;
-						log("ocr FAILED: " + e);
-						latch.countDown();
-					});
-		} catch (Throwable t) {
-			log("ocr THROW: " + t);
-		}
-		boolean done = latch.await(60, TimeUnit.SECONDS);
-		log("ocr done=" + done + " blocks=" + out.size()
-				+ " ms=" + (System.currentTimeMillis() - t0) + " err=" + err[0]);
-		return out;
+		log("OCR 模块下载超时");
+		return new ArrayList<Text.TextBlock>();
 	}
 
 	private static int detectLang(String s) {
