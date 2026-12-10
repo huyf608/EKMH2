@@ -1,0 +1,91 @@
+#include <jni.h>
+#include <string>
+#include <vector>
+#include <android/log.h>
+#include "llama.h"
+
+#define LOG_TAG "HyBridge"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+
+static llama_model   *g_model = nullptr;
+static llama_context *g_ctx   = nullptr;
+static const llama_vocab *g_vocab = nullptr;
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, jint nCtx, jint nThreads) {
+    const char *p = env->GetStringUTFChars(path, nullptr);
+    llama_backend_init();
+
+    llama_model_params mp = llama_model_default_params();
+    mp.n_gpu_layers = 0;
+    g_model = llama_model_load_from_file(p, mp);
+    env->ReleaseStringUTFChars(path, p);
+    if (!g_model) { LOGE("load model failed"); return JNI_FALSE; }
+
+    g_vocab = llama_model_get_vocab(g_model);
+
+    llama_context_params cp = llama_context_default_params();
+    cp.n_ctx = nCtx > 0 ? nCtx : 512;
+    cp.n_threads = nThreads > 0 ? nThreads : 4;
+    cp.n_threads_batch = cp.n_threads;
+    g_ctx = llama_init_from_model(g_model, cp);
+    if (!g_ctx) { LOGE("create context failed"); return JNI_FALSE; }
+    LOGI("model ready");
+    return JNI_TRUE;
+}
+
+static std::string tokenToPiece(const llama_vocab *v, llama_token id) {
+    char buf[256];
+    int n = llama_token_to_piece(v, id, buf, sizeof(buf), 0, true);
+    if (n <= 0) return "";
+    return std::string(buf, n);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_ekmhckq_app_LlamaBridge_generate(JNIEnv *env, jclass, jstring jprompt, jint maxTokens) {
+    if (!g_model || !g_ctx) return env->NewStringUTF("");
+
+    const char *prompt = env->GetStringUTFChars(jprompt, nullptr);
+    std::string text(prompt);
+    env->ReleaseStringUTFChars(jprompt, prompt);
+
+    // 清空上下文，避免上一句残留
+    llama_memory_clear(llama_get_memory(g_ctx), true);
+
+    std::vector<llama_token> tokens(text.size() + 16);
+    int n = llama_tokenize(g_vocab, text.c_str(), (int) text.size(),
+                           tokens.data(), (int) tokens.size(), true, true);
+    if (n < 0) {
+        tokens.resize(-n);
+        n = llama_tokenize(g_vocab, text.c_str(), (int) text.size(),
+                           tokens.data(), (int) tokens.size(), true, true);
+    }
+    if (n <= 0) return env->NewStringUTF("");
+    tokens.resize(n);
+
+    llama_batch batch = llama_batch_get_one(tokens.data(), n);
+    if (llama_decode(g_ctx, batch) != 0) { LOGE("prompt decode failed"); return env->NewStringUTF(""); }
+
+    llama_sampler_chain_params sp = llama_sampler_chain_default_params();
+    llama_sampler *smpl = llama_sampler_chain_init(sp);
+    llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
+
+    std::string out;
+    for (int i = 0; i < maxTokens; i++) {
+        llama_token id = llama_sampler_sample(smpl, g_ctx, -1);
+        if (llama_vocab_is_eog(g_vocab, id)) break;
+        out += tokenToPiece(g_vocab, id);
+        llama_batch b1 = llama_batch_get_one(&id, 1);
+        if (llama_decode(g_ctx, b1) != 0) break;
+    }
+    llama_sampler_free(smpl);
+    return env->NewStringUTF(out.c_str());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_ekmhckq_app_LlamaBridge_release(JNIEnv *, jclass) {
+    if (g_ctx) { llama_free(g_ctx); g_ctx = nullptr; }
+    if (g_model) { llama_model_free(g_model); g_model = nullptr; }
+    g_vocab = nullptr;
+}
