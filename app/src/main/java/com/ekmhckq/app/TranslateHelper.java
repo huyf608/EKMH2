@@ -129,11 +129,20 @@ public class TranslateHelper {
 
 	/** 加载 Hy-MT 模型（阻塞，放到后台线程调用） */
 	public static boolean loadLlama(File gguf) {
+		return loadLlama(gguf, null);
+	}
+
+	public static boolean loadLlama(File gguf, Context ctx) {
 		if (llamaReady) return true;
 		if (llamaTried) return false;
 		llamaTried = true;
 		try {
-			boolean ok = LlamaBridge.loadModel(gguf.getAbsolutePath(), 2048, 4);
+			int threads = 4;
+			if (ctx != null) {
+				threads = UiTheme.fastMode(ctx) ? UiTheme.maxThreads() : 4;
+			}
+			log("llama 线程数=" + threads);
+			boolean ok = LlamaBridge.loadModel(gguf.getAbsolutePath(), 2048, threads);
 			llamaReady = ok;
 			if (ok) {
 				// 预热：先让模型按系统提示词进入翻译状态
