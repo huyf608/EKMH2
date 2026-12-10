@@ -96,7 +96,13 @@ public class PaddleOcr {
 			try {
 				String t = recognize(b, work);
 				if (t != null && !t.trim().isEmpty()) {
-					out.add(new Line(t.trim(), b, b.height() > b.width() * 1.4f));
+					// 关键：box 是缩小图坐标，必须还原到调用方的坐标系
+					Rect real = b;
+					if (scale != 1f) {
+						real = new Rect((int) (b.left / scale), (int) (b.top / scale),
+								(int) (b.right / scale), (int) (b.bottom / scale));
+					}
+					out.add(new Line(t.trim(), real, b.height() > b.width() * 1.4f));
 				}
 			} catch (Throwable ignored) { }
 		}
