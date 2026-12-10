@@ -873,7 +873,7 @@ public class ReaderActivity extends Activity {
 						new Thread(new Runnable() {
 							@Override
 							public void run() {
-								TranslateHelper.loadLlama(model);
+								TranslateHelper.loadLlama(model, ReaderActivity.this);
 								startPageTranslate(src, chapterDir, d, bar, msg, pct);
 							}
 						}).start();
