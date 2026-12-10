@@ -449,9 +449,18 @@ public class TranslateHelper {
 			bg.setColor(bgColor);
 			canvas.drawRect(cover, bg);
 			tp.setColor(luminance(bgColor) > 140 ? Color.BLACK : Color.WHITE);
-			float size = Math.min(box.height() * 0.66f, out.getHeight() / 14f);
-			tp.setTextSize(Math.max(14f, size));
-			drawWrapped(canvas, zh.trim(), cover, tp);
+			boolean vertical = cover.height() > cover.width() * 1.4f;
+			if (vertical) {
+				// 竖排列：字号受框宽限制，逐字向下画
+				float size = Math.min(cover.width() * 0.82f,
+						cover.height() / Math.max(1, zh.trim().length()) * 0.92f);
+				tp.setTextSize(Math.max(10f, size));
+				drawVertical(canvas, zh.trim(), cover, tp);
+			} else {
+				float size = Math.min(box.height() * 0.66f, out.getHeight() / 14f);
+				tp.setTextSize(Math.max(14f, size));
+				drawWrapped(canvas, zh.trim(), cover, tp);
+			}
 		}
 
 		if (scale != 1f) {
@@ -460,6 +469,19 @@ public class TranslateHelper {
 			return back;
 		}
 		return out;
+	}
+
+	/** 竖排绘制：逐字向下 */
+	private static void drawVertical(Canvas c, String text, Rect box, Paint p) {
+		float x = box.left + (box.width() - p.measureText("字")) / 2f;
+		float y = box.top + p.getTextSize();
+		for (int i = 0; i < text.length(); i++) {
+			char ch = text.charAt(i);
+			if (ch == ' ') continue;
+			if (y > box.bottom + p.getTextSize()) break;
+			c.drawText(String.valueOf(ch), x, y, p);
+			y += p.getTextSize() * 1.02f;
+		}
 	}
 
 	private static void drawWrapped(Canvas c, String text, Rect box, Paint p) {
