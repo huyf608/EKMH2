@@ -253,8 +253,10 @@ public class PaddleOcr {
 			Bitmap sub = Bitmap.createBitmap(img, clip.left, clip.top, clip.width(), clip.height());
 			boolean vertical = clip.height() > clip.width() * 1.4f;
 			if (vertical) {
+				// 日文竖排从上到下 → 逆时针转 90°（270）才是可读的横排；
+				// 顺时针 90° 会把字序读反
 				android.graphics.Matrix m = new android.graphics.Matrix();
-				m.postRotate(90);
+				m.postRotate(270);
 				sub = Bitmap.createBitmap(sub, 0, 0, sub.getWidth(), sub.getHeight(), m, true);
 			}
 			String t = rec(sub);
