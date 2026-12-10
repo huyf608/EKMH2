@@ -127,9 +127,10 @@ public class PaddleOcr {
 			rb.recycle();
 			for (int i = 0; i < px.length; i++) {
 				int p = px[i];
-				data[i] = (((p >> 16) & 0xFF) / 255f - 0.5f) / 0.5f;
+				// PaddleOCR 用 BGR 通道（OpenCV 传统）
+				data[i] = ((p & 0xFF) / 255f - 0.5f) / 0.5f;
 				data[rw * rh + i] = (((p >> 8) & 0xFF) / 255f - 0.5f) / 0.5f;
-				data[2 * rw * rh + i] = ((p & 0xFF) / 255f - 0.5f) / 0.5f;
+				data[2 * rw * rh + i] = (((p >> 16) & 0xFF) / 255f - 0.5f) / 0.5f;
 			}
 			long[] shape = {1, 3, rh, rw};
 			OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(data), shape);
@@ -261,9 +262,10 @@ public class PaddleOcr {
 		rb.recycle();
 		for (int i = 0; i < px.length; i++) {
 			int p = px[i];
-			data[i] = (((p >> 16) & 0xFF) / 255f - 0.5f) / 0.5f;
+			// BGR
+			data[i] = ((p & 0xFF) / 255f - 0.5f) / 0.5f;
 			data[w * targetH + i] = (((p >> 8) & 0xFF) / 255f - 0.5f) / 0.5f;
-			data[2 * w * targetH + i] = ((p & 0xFF) / 255f - 0.5f) / 0.5f;
+			data[2 * w * targetH + i] = (((p >> 16) & 0xFF) / 255f - 0.5f) / 0.5f;
 		}
 		long[] shape = {1, 3, targetH, w};
 		OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(data), shape);
