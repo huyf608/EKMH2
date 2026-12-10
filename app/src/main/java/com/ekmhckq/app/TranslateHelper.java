@@ -125,10 +125,13 @@ public class TranslateHelper {
 
 	/** 是否已用 GGUF（Hy-MT）引擎 */
 	public static volatile boolean llamaReady = false;
+	private static volatile boolean llamaTried = false;   // 失败过就不再重试，避免每页卡一次
 
 	/** 加载 Hy-MT 模型（阻塞，放到后台线程调用） */
 	public static boolean loadLlama(File gguf) {
 		if (llamaReady) return true;
+		if (llamaTried) return false;
+		llamaTried = true;
 		try {
 			boolean ok = LlamaBridge.loadModel(gguf.getAbsolutePath(), 2048, 4);
 			llamaReady = ok;
