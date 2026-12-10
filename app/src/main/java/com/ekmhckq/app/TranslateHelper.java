@@ -1,0 +1,200 @@
+package com.ekmhckq.app;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+
+import com.google.mlkit.nl.translate.TranslateLanguage;
+import com.google.mlkit.nl.translate.Translation;
+import com.google.mlkit.nl.translate.Translator;
+import com.google.mlkit.nl.translate.TranslatorOptions;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * 内置离线翻译：把漫画图片里的英/日文字识别出来，翻译成中文画回原位。
+ * 输出到 outDir，文件名与原图一致（PNG）。
+ */
+public class TranslateHelper {
+
+	public interface Progress {
+		void onPage(int index, int total, String name);
+	}
+
+	private static TextRecognizer latin;
+	private static TextRecognizer ja;
+	private static Translator enZh;
+	private static Translator jaZh;
+
+	private static synchronized void init() {
+		if (latin != null) return;
+		latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+		ja = buildJa();
+		enZh = Translation.getClient(new TranslatorOptions.Builder()
+				.setSourceLanguage(TranslateLanguage.ENGLISH)
+				.setTargetLanguage(TranslateLanguage.CHINESE).build());
+		jaZh = Translation.getClient(new TranslatorOptions.Builder()
+				.setSourceLanguage(TranslateLanguage.JAPANESE)
+				.setTargetLanguage(TranslateLanguage.CHINESE).build());
+	}
+
+	private static TextRecognizer buildJa() {
+		try {
+			Class<?> c = Class.forName(
+					"com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions$Builder");
+			Object opt = c.getMethod("build").invoke(c.getDeclaredConstructor().newInstance());
+			if (opt instanceof TextRecognizerOptions) {
+				return TextRecognition.getClient((TextRecognizerOptions) opt);
+			}
+		} catch (Throwable ignored) { }
+		return null;
+	}
+
+	/** 逐张翻译；返回译文文件列表（顺序与入参一致） */
+	public static List<File> translateAll(Context c, List<File> src, File outDir, Progress cb) {
+		init();
+		outDir.mkdirs();
+		List<File> out = new ArrayList<File>();
+		int total = src.size();
+		for (int i = 0; i < total; i++) {
+			File f = src.get(i);
+			File dst = new File(outDir, baseName(f.getName()) + ".png");
+			try {
+				if (!dst.exists() || dst.length() < 1024) {
+					Bitmap bmp = BitmapFactory.decodeFile(f.getAbsolutePath());
+					if (bmp == null) continue;
+					Bitmap tr = translateImage(bmp);
+					FileOutputStream fos = new FileOutputStream(dst);
+					tr.compress(Bitmap.CompressFormat.PNG, 95, fos);
+					fos.close();
+					if (tr != bmp) tr.recycle();
+					bmp.recycle();
+				}
+				out.add(dst);
+			} catch (Throwable t) {
+				out.add(f);   // 失败保留原图，不至于整章丢失
+			}
+			if (cb != null) cb.onPage(i, total, f.getName());
+		}
+		return out;
+	}
+
+	private static String baseName(String n) {
+		int i = n.lastIndexOf('.');
+		return i > 0 ? n.substring(0, i) : n;
+	}
+
+	private static Bitmap translateImage(Bitmap src) throws Exception {
+		int w = src.getWidth(), h = src.getHeight();
+		float scale = 1f;
+		Bitmap work = src;
+		if (Math.max(w, h) < 1600) {
+			scale = 1600f / Math.max(w, h);
+			work = Bitmap.createScaledBitmap(src, (int) (w * scale), (int) (h * scale), true);
+		}
+
+		List<Text.TextBlock> blocks = recognize(latin, work);
+		if (blocks.size() < 2 && ja != null) {
+			List<Text.TextBlock> jaBlocks = recognize(ja, work);
+			if (jaBlocks.size() > blocks.size()) blocks = jaBlocks;
+		}
+
+		Bitmap out = work.copy(Bitmap.Config.ARGB_8888, true);
+		Canvas canvas = new Canvas(out);
+		Paint bg = new Paint();
+		bg.setColor(0xF2000000);
+		Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+		tp.setColor(Color.WHITE);
+
+		for (Text.TextBlock blk : blocks) {
+			for (Text.Line line : blk.getLines()) {
+				String raw = line.getText().trim();
+				if (raw.isEmpty()) continue;
+				int lang = detectLang(raw);
+				if (lang == 0) continue;
+				Rect box = line.getBoundingBox();
+				if (box == null || box.height() < 6 || box.width() < 10) continue;
+
+				String zh = translate(lang == 2 ? jaZh : enZh, raw);
+				if (zh == null || zh.trim().isEmpty()) continue;
+
+				canvas.drawRect(box.left, box.top, box.right, box.bottom, bg);
+				tp.setTextSize(Math.max(16f, box.height() * 0.72f));
+				drawWrapped(canvas, zh, box, tp);
+			}
+		}
+		if (scale != 1f) {
+			Bitmap back = Bitmap.createScaledBitmap(out, w, h, true);
+			out.recycle();
+			return back;
+		}
+		return out;
+	}
+
+	private static void drawWrapped(Canvas c, String text, Rect box, Paint p) {
+		int maxWidth = box.width();
+		StringBuilder line = new StringBuilder();
+		float x = box.left + 4;
+		float y = box.top + p.getTextSize();
+		for (int i = 0; i < text.length(); i++) {
+			line.append(text.charAt(i));
+			boolean last = i == text.length() - 1;
+			if (p.measureText(line.toString()) > maxWidth || last) {
+				c.drawText(line.toString(), x, y, p);
+				line.setLength(0);
+				y += p.getTextSize() * 1.12f;
+				if (y > box.bottom + p.getTextSize()) break;
+			}
+		}
+	}
+
+	private static String translate(Translator tr, String text) {
+		if (tr == null) return null;
+		final CountDownLatch latch = new CountDownLatch(1);
+		final String[] holder = new String[1];
+		tr.translate(text)
+				.addOnSuccessListener(s -> { holder[0] = s; latch.countDown(); })
+				.addOnFailureListener(e -> latch.countDown());
+		try {
+			latch.await(10, TimeUnit.SECONDS);
+		} catch (Throwable ignored) { }
+		return holder[0];
+	}
+
+	private static List<Text.TextBlock> recognize(TextRecognizer r, Bitmap bmp) throws Exception {
+		final CountDownLatch latch = new CountDownLatch(1);
+		final List<Text.TextBlock> out = new ArrayList<Text.TextBlock>();
+		r.process(InputImage.fromBitmap(bmp, 0))
+				.addOnSuccessListener(t -> { out.addAll(t.getTextBlocks()); latch.countDown(); })
+				.addOnFailureListener(e -> latch.countDown());
+		latch.await(20, TimeUnit.SECONDS);
+		return out;
+	}
+
+	private static int detectLang(String s) {
+		int latinN = 0, kana = 0, cjk = 0;
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) latinN++;
+			else if (c >= 0x3040 && c <= 0x30FF) kana++;
+			else if (c >= 0x4E00 && c <= 0x9FFF) cjk++;
+		}
+		if (kana >= 1) return 2;
+		if (latinN >= 3 && cjk == 0) return 1;
+		return 0;
+	}
+}

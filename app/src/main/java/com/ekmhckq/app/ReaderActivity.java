@@ -43,6 +43,8 @@ public class ReaderActivity extends Activity {
 
 	private final List<File> archives = new ArrayList<File>();   // 所有压缩包（= 章节）
 	private final List<File> pages = new ArrayList<File>();
+	private List<File> originalPages = null;   // 翻译前的原始页面
+	private boolean translated = false;
 	private final List<Integer> heights = new ArrayList<Integer>();
 	private final List<int[]> sizes = new ArrayList<int[]>(); // [w,h]
 	private final Handler ui = new Handler(Looper.getMainLooper());
@@ -793,17 +795,88 @@ public class ReaderActivity extends Activity {
 		super.onDestroy();
 	}
 
-	/** 打开屏幕翻译（EKLxbzfy）；未安装时给出提示 */
+	/** 内置翻译：当前章节逐张翻成中文图，再点一次切回原图 */
 	private void openTranslator() {
-		try {
-			android.content.Intent i = new android.content.Intent();
-			i.setClassName("com.eklxbzfy.app", "com.eklxbzfy.app.MainActivity");
-			i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-			startActivity(i);
-			toast("在翻译页点「开启屏幕翻译」即可");
-		} catch (Throwable t) {
-			toast("未安装 EKLxbzfy 翻译组件");
+		if (pages.isEmpty()) {
+			toast("还没有可翻译的页面");
+			return;
 		}
+		if (translated && originalPages != null && !originalPages.isEmpty()) {
+			pages.clear();
+			pages.addAll(originalPages);
+			translated = false;
+			refreshPages();
+			toast("已切回原图");
+			return;
+		}
+
+		final List<File> src = new ArrayList<File>(pages);
+		final File chapterDir = archives.get(chapter);
+		final android.app.ProgressDialog d = new android.app.ProgressDialog(this);
+		d.setCancelable(false);
+		d.setTitle("正在翻译本章");
+		d.setMessage("首次需要下载翻译模型，请耐心等待…");
+		d.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+		d.setMax(src.size());
+		d.show();
+
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
+				File outDir = new File(getCacheDir(), "translated/" + chapterDir.getName());
+				final List<File> outs = TranslateHelper.translateAll(ReaderActivity.this, src, outDir,
+						new TranslateHelper.Progress() {
+							@Override
+							public void onPage(final int index, final int total, final String name) {
+								ui.post(new Runnable() {
+									@Override
+									public void run() {
+										d.setProgress(index + 1);
+										d.setMessage("正在翻译 " + (index + 1) + "/" + total + "：" + name);
+									}
+								});
+							}
+						});
+				ui.post(new Runnable() {
+					@Override
+					public void run() {
+						try { d.dismiss(); } catch (Throwable ignored) { }
+						if (outs == null || outs.isEmpty()) {
+							toast("翻译失败");
+							return;
+						}
+						originalPages = new ArrayList<File>(src);
+						pages.clear();
+						pages.addAll(outs);
+						translated = true;
+						refreshPages();
+						toast("已显示译文，再点一次可切回原图");
+					}
+				});
+			}
+		}).start();
+	}
+
+	/** 换图后重新测量并刷新列表 */
+	private void refreshPages() {
+		heights.clear();
+		sizes.clear();
+		for (File f : pages) {
+			int[] wh = measureSize(f);
+			sizes.add(wh);
+			heights.add(scaleHeight(wh));
+		}
+		cache.evictAll();
+		seek.setMax(Math.max(1, pages.size() - 1));
+		((android.widget.BaseAdapter) list.getAdapter()).notifyDataSetChanged();
+		list.post(new Runnable() {
+			@Override
+			public void run() {
+				list.setSelection(0);
+				seek.setProgress(0);
+			}
+		});
+		prepareChapter();
 	}
 
 	private void toast(String s) {
