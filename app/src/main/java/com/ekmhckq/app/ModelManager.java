@@ -8,16 +8,18 @@ import android.os.Looper;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
 /** 翻译模型（GGUF）查找与下载 */
 public class ModelManager {
 
-	public static final String MODEL_NAME = "Hy-MT1.5-1.8B-1.25bit.gguf";
+	public static final String MODEL_NAME = "Hy-MT1.5-1.8B-2bit.gguf";
 	// GitHub Release 对 441MB 文件会 500，改走 HuggingFace 镜像
 	public static final String MODEL_URL =
-			"https://hf-mirror.com/tencent/Hy-MT1.5-1.8B-1.25bit-GGUF/resolve/main/" + MODEL_NAME;
+			"https://hf-mirror.com/tencent/Hy-MT1.5-1.8B-2bit-GGUF/resolve/main/" + MODEL_NAME;
 	public static final String MODEL_DIR = "/sdcard/Download/DSH-Go/hy";
 
 	public interface Callback {
@@ -26,10 +28,30 @@ public class ModelManager {
 		void onError(String msg);
 	}
 
-	/** 在 Download 目录下递归找 .gguf */
+	/** 在 Download 目录下递归找 .gguf；优先名字带 2bit 的，其次最新的 */
 	public static File findGguf() {
 		File download = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-		return findGguf(download, 0);
+		List<File> all = new ArrayList<File>();
+		collectGguf(download, all, 0);
+		if (all.isEmpty()) return null;
+		File best = null;
+		for (File f : all) {
+			if (f.getName().contains("2bit")) return f;
+			if (best == null || f.lastModified() > best.lastModified()) best = f;
+		}
+		return best;
+	}
+
+	private static void collectGguf(File dir, List<File> out, int depth) {
+		if (dir == null || depth > 6) return;
+		File[] fs = dir.listFiles();
+		if (fs == null) return;
+		for (File f : fs) {
+			if (f.isFile() && f.getName().toLowerCase().endsWith(".gguf")) out.add(f);
+		}
+		for (File f : fs) {
+			if (f.isDirectory()) collectGguf(f, out, depth + 1);
+		}
 	}
 
 	private static File findGguf(File dir, int depth) {
