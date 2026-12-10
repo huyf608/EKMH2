@@ -220,6 +220,13 @@ public class PaddleOcr {
 			int padY = Math.max(2, (b - t) / 20);
 			l = Math.max(0, l - padX); rr = Math.min(w - 1, rr + padX);
 			t = Math.max(0, t - padY); b = Math.min(h - 1, b + padY);
+			// 竖排列框不能太窄：宽至少取 高度的 1/12（约一个字宽）
+			int minW = Math.max(28, (b - t) / 12);
+			if (rr - l < minW) {
+				int cx = (l + rr) / 2;
+				l = Math.max(0, cx - minW / 2);
+				rr = Math.min(w - 1, cx + minW / 2);
+			}
 			Rect box = new Rect(l, t, rr, b);
 			// 过滤整页级的框
 			if (box.width() > w * 0.6f || box.height() > h * 0.6f) {
