@@ -19,6 +19,12 @@ static void log_cb(ggml_log_level level, const char *text, void *user) {
 }
 
 // 腾讯的 backend 是独立动态库（libggml-cpu-android_*.so），必须 dlopen 才会注册
+static void bridge_log(const char *msg) {
+    FILE *f = fopen("/sdcard/Download/DSH-Go/llama_native.log", "a");
+    if (f) { fputs(msg, f); fputc('\n', f); fclose(f); }
+    LOGE("%s", msg);
+}
+
 static void load_cpu_backends() {
     const char *names[] = {
         "libggml-cpu-android_armv9.2_2.so", "libggml-cpu-android_armv9.2_1.so",
@@ -28,7 +34,7 @@ static void load_cpu_backends() {
     };
     for (int i = 0; i < 7; i++) {
         void *h = dlopen(names[i], RTLD_NOW | RTLD_GLOBAL);
-        if (h) { LOGE("backend loaded: %s", names[i]); return; }
+        if (h) { char b[128]; snprintf(b, sizeof b, "dlopen backend loaded: %s", names[i]); bridge_log(b); return; }
         else   { LOGE("backend miss: %s (%s)", names[i], dlerror()); }
     }
 }
