@@ -127,6 +127,8 @@ public class TranslateHelper {
 			try {
 				if (!dst.exists() || dst.length() < 1024) {
 					Bitmap bmp = BitmapFactory.decodeFile(f.getAbsolutePath());
+					android.util.Log.d("EKTR", "page " + f.getName() + " bmp="
+							+ (bmp == null ? "null" : bmp.getWidth() + "x" + bmp.getHeight()));
 					if (bmp == null) continue;
 					Bitmap tr = translateImage(bmp);
 					FileOutputStream fos = new FileOutputStream(dst);
@@ -232,10 +234,31 @@ public class TranslateHelper {
 	private static List<Text.TextBlock> recognize(TextRecognizer r, Bitmap bmp) throws Exception {
 		final CountDownLatch latch = new CountDownLatch(1);
 		final List<Text.TextBlock> out = new ArrayList<Text.TextBlock>();
-		r.process(InputImage.fromBitmap(bmp, 0))
-				.addOnSuccessListener(t -> { out.addAll(t.getTextBlocks()); latch.countDown(); })
-				.addOnFailureListener(e -> latch.countDown());
-		latch.await(20, TimeUnit.SECONDS);
+		final Throwable[] err = new Throwable[1];
+		if (r == null) {
+			android.util.Log.w("EKTR", "recognizer == null");
+			return out;
+		}
+		long t0 = System.currentTimeMillis();
+		try {
+			InputImage img = InputImage.fromBitmap(bmp, 0);
+			r.process(img)
+					.addOnSuccessListener(t -> {
+						out.addAll(t.getTextBlocks());
+						android.util.Log.d("EKTR", "ocr ok blocks=" + t.getTextBlocks().size());
+						latch.countDown();
+					})
+					.addOnFailureListener(e -> {
+						err[0] = e;
+						android.util.Log.e("EKTR", "ocr failed: " + e);
+						latch.countDown();
+					});
+		} catch (Throwable t) {
+			android.util.Log.e("EKTR", "ocr throw: " + t);
+		}
+		boolean done = latch.await(60, TimeUnit.SECONDS);
+		android.util.Log.d("EKTR", "ocr done=" + done + " blocks=" + out.size()
+				+ " ms=" + (System.currentTimeMillis() - t0) + " err=" + err[0]);
 		return out;
 	}
 
