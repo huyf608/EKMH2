@@ -3,6 +3,7 @@
 #include <vector>
 #include <android/log.h>
 #include "llama.h"
+#include "ggml-backend.h"
 #include <dlfcn.h>
 
 #define LOG_TAG "HyBridge"
@@ -49,6 +50,12 @@ Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, ji
     llama_log_set(log_cb, nullptr);
     load_cpu_backends();
     llama_backend_init();
+    {
+        size_t n = ggml_backend_dev_count();
+        char b[96];
+        snprintf(b, sizeof b, "backend dev count = %zu", n);
+        bridge_log(b);
+    }
 
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
