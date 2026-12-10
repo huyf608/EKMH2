@@ -15,8 +15,9 @@ import java.net.URL;
 public class ModelManager {
 
 	public static final String MODEL_NAME = "Hy-MT1.5-1.8B-1.25bit.gguf";
+	// GitHub Release 对 441MB 文件会 500，改走 HuggingFace 镜像
 	public static final String MODEL_URL =
-			"https://github.com/huyf608/EKMH2/releases/download/model/" + MODEL_NAME;
+			"https://hf-mirror.com/tencent/Hy-MT1.5-1.8B-1.25bit-GGUF/resolve/main/" + MODEL_NAME;
 	public static final String MODEL_DIR = "/sdcard/Download/DSH-Go/hy";
 
 	public interface Callback {
