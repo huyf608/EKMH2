@@ -449,9 +449,10 @@ public class TranslateHelper {
 			if (zh == null || zh.trim().isEmpty()) continue;
 			statTranslated++;
 
-			int padL = Math.max(2, box.height() / 8);
-			int padR = Math.max(8, box.height() / 2);
-			int padV = Math.max(1, box.height() / 10);
+			// padding 按框「宽」算：竖排框很高，用高度算会把框撑爆
+			int padL = Math.max(2, box.width() / 8);
+			int padR = Math.max(4, box.width() / 5);
+			int padV = Math.max(2, box.height() / 25);
 			Rect cover = new Rect(
 					Math.max(0, box.left - padL), Math.max(0, box.top - padV),
 					Math.min(out.getWidth(), box.right + padR),
@@ -462,13 +463,13 @@ public class TranslateHelper {
 			tp.setColor(luminance(bgColor) > 140 ? Color.BLACK : Color.WHITE);
 			boolean vertical = cover.height() > cover.width() * 1.4f;
 			if (vertical) {
-				// 竖排列：字号受框宽限制，逐字向下画
-				float size = Math.min(cover.width() * 0.82f,
-						cover.height() / Math.max(1, zh.trim().length()) * 0.92f);
+				// 竖排列：字号受框宽限制，逐字向下画，上限 72px
+				float size = Math.min(Math.min(cover.width() * 0.82f,
+						cover.height() / Math.max(1, zh.trim().length()) * 0.92f), 72f);
 				tp.setTextSize(Math.max(10f, size));
 				drawVertical(canvas, zh.trim(), cover, tp);
 			} else {
-				float size = Math.min(box.height() * 0.66f, out.getHeight() / 14f);
+				float size = Math.min(Math.min(box.height() * 0.66f, out.getHeight() / 14f), 72f);
 				tp.setTextSize(Math.max(14f, size));
 				drawWrapped(canvas, zh.trim(), cover, tp);
 			}
