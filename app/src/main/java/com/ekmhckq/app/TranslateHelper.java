@@ -40,8 +40,9 @@ public class TranslateHelper {
 	private static Translator enZh;
 	private static Translator jaZh;
 
-	private static synchronized void init() {
+	private static synchronized void init(Context c) {
 		if (latin != null) return;
+		preloadModels(c);
 		latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
 		ja = buildJa();
 		enZh = Translation.getClient(new TranslatorOptions.Builder()
@@ -50,6 +51,36 @@ public class TranslateHelper {
 		jaZh = Translation.getClient(new TranslatorOptions.Builder()
 				.setSourceLanguage(TranslateLanguage.JAPANESE)
 				.setTargetLanguage(TranslateLanguage.CHINESE).build());
+	}
+
+	/** 首次启动把 assets 里内置的翻译模型复制到 ML Kit 模型目录 */
+	private static void preloadModels(Context c) {
+		try {
+			File target = new File(c.getNoBackupFilesDir(), "com.google.mlkit.translate.models");
+			if (target.exists()) {
+				String[] has = target.list();
+				if (has != null && has.length > 0) return;
+			}
+			target.mkdirs();
+			copyAssetDir(c, "mlmodels", target);
+		} catch (Throwable ignored) { }
+	}
+
+	private static void copyAssetDir(Context c, String path, File dest) throws Exception {
+		String[] children = c.getAssets().list(path);
+		if (children == null || children.length == 0) {
+			dest.getParentFile().mkdirs();
+			java.io.InputStream in = c.getAssets().open(path);
+			java.io.FileOutputStream out = new java.io.FileOutputStream(dest);
+			byte[] buf = new byte[1 << 16];
+			int n;
+			while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+			out.close();
+			in.close();
+			return;
+		}
+		dest.mkdirs();
+		for (String ch : children) copyAssetDir(c, path + "/" + ch, new File(dest, ch));
 	}
 
 	private static TextRecognizer buildJa() {
@@ -66,7 +97,7 @@ public class TranslateHelper {
 
 	/** 逐张翻译；返回译文文件列表（顺序与入参一致） */
 	public static List<File> translateAll(Context c, List<File> src, File outDir, Progress cb) {
-		init();
+		init(c);
 		outDir.mkdirs();
 		List<File> out = new ArrayList<File>();
 		int total = src.size();

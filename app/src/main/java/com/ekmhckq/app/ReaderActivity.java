@@ -812,12 +812,26 @@ public class ReaderActivity extends Activity {
 
 		final List<File> src = new ArrayList<File>(pages);
 		final File chapterDir = archives.get(chapter);
-		final android.app.ProgressDialog d = new android.app.ProgressDialog(this);
+		// 深色主题进度对话框
+		final android.app.Dialog d = new android.app.Dialog(this);
+		d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+		View pv = getLayoutInflater().inflate(R.layout.dialog_progress, null);
+		pv.findViewById(R.id.progress_card).setBackground(UiTheme.card(this));
+		((android.widget.TextView) pv.findViewById(R.id.progress_title)).setTextColor(UiTheme.text(this));
+		final android.widget.TextView msg = (android.widget.TextView) pv.findViewById(R.id.progress_msg);
+		final android.widget.TextView pct = (android.widget.TextView) pv.findViewById(R.id.progress_pct);
+		final android.widget.ProgressBar bar = (android.widget.ProgressBar) pv.findViewById(R.id.progress_bar);
+		msg.setTextColor(UiTheme.sub(this));
+		pct.setTextColor(UiTheme.sub(this));
+		bar.setMax(src.size());
+		d.setContentView(pv);
+		android.view.Window w = d.getWindow();
+		if (w != null) {
+			w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+			w.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.86f),
+					android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
 		d.setCancelable(false);
-		d.setTitle("正在翻译本章");
-		d.setMessage("首次需要下载翻译模型，请耐心等待…");
-		d.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
-		d.setMax(src.size());
 		d.show();
 
 		new Thread(new Runnable() {
@@ -831,8 +845,9 @@ public class ReaderActivity extends Activity {
 								ui.post(new Runnable() {
 									@Override
 									public void run() {
-										d.setProgress(index + 1);
-										d.setMessage("正在翻译 " + (index + 1) + "/" + total + "：" + name);
+										bar.setProgress(index + 1);
+										pct.setText((index + 1) * 100 / Math.max(1, total) + "%");
+										msg.setText("正在翻译 " + (index + 1) + "/" + total + "：" + name);
 									}
 								});
 							}
