@@ -3,6 +3,7 @@
 #include <vector>
 #include <android/log.h>
 #include "llama.h"
+#include "ggml-backend.h"
 
 #define LOG_TAG "HyBridge"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -25,6 +26,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, jint nCtx, jint nThreads) {
     const char *p = env->GetStringUTFChars(path, nullptr);
     llama_log_set(log_cb, nullptr);
+    ggml_backend_load_all();     // 腾讯的 libllama 需要显式加载 backend
     llama_backend_init();
 
     llama_model_params mp = llama_model_default_params();
