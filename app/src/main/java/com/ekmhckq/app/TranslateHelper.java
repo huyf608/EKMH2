@@ -224,9 +224,10 @@ public class TranslateHelper {
 		// 先让 ML Kit（拉丁/英文）快速试一次；认出英文就用它
 		List<Text.TextBlock> blocks = recognize(latin, work, 1);
 		int mlLines = countLines(blocks);
-		if (mlLines >= 2 && latinRatio(blocks) > 0.6f) {
+		boolean isEnglish = mlLines >= 2 && latinRatio(blocks) > 0.6f;
+		if (isEnglish) {
 			log("识别：ML Kit（英文）" + mlLines + " 行");
-			// 走 ML Kit 绘制流程
+			// 直接走下面的 ML Kit 绘制，不再做日文识别（否则每页要等 2 分钟）
 		} else {
 			// 不是英文页 → 用 PaddleOCR（日文/竖排）
 			List<PaddleOcr.Line> pl = PaddleOcr.init(ctx) ? PaddleOcr.ocr(work) : null;
@@ -237,12 +238,12 @@ public class TranslateHelper {
 			}
 		}
 		int rot = 0;
-		if (ja != null) {
+		if (!isEnglish && ja != null) {
 			List<Text.TextBlock> jaBlocks = recognize(ja, work);
 			if (countLines(jaBlocks) > countLines(blocks)) blocks = jaBlocks;
 		}
 		// 竖排日文：横着认不出来，转 90°/270° 再试，取行数最多的
-		if (ja != null && countLines(blocks) < 3) {
+		if (!isEnglish && ja != null && countLines(blocks) < 3) {
 			for (int deg : new int[]{90, 270}) {
 				Bitmap rb = rotate(work, deg);
 				List<Text.TextBlock> b2 = recognize(ja, rb);
