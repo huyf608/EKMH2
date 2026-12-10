@@ -3,6 +3,7 @@
 #include <vector>
 #include <android/log.h>
 #include "llama.h"
+#include <dlfcn.h>
 
 #define LOG_TAG "HyBridge"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -17,6 +18,21 @@ static void log_cb(ggml_log_level level, const char *text, void *user) {
     __android_log_print(ANDROID_LOG_ERROR, "LlamaNative", "%s", text);
 }
 
+// 腾讯的 backend 是独立动态库（libggml-cpu-android_*.so），必须 dlopen 才会注册
+static void load_cpu_backends() {
+    const char *names[] = {
+        "libggml-cpu-android_armv9.2_2.so", "libggml-cpu-android_armv9.2_1.so",
+        "libggml-cpu-android_armv9.0_1.so", "libggml-cpu-android_armv8.6_1.so",
+        "libggml-cpu-android_armv8.2_2.so", "libggml-cpu-android_armv8.2_1.so",
+        "libggml-cpu-android_armv8.0_1.so"
+    };
+    for (int i = 0; i < 7; i++) {
+        void *h = dlopen(names[i], RTLD_NOW | RTLD_GLOBAL);
+        if (h) { LOGE("backend loaded: %s", names[i]); return; }
+        else   { LOGE("backend miss: %s (%s)", names[i], dlerror()); }
+    }
+}
+
 static llama_model   *g_model = nullptr;
 static llama_context *g_ctx   = nullptr;
 static const llama_vocab *g_vocab = nullptr;
@@ -25,6 +41,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, jint nCtx, jint nThreads) {
     const char *p = env->GetStringUTFChars(path, nullptr);
     llama_log_set(log_cb, nullptr);
+    load_cpu_backends();
     llama_backend_init();
 
     llama_model_params mp = llama_model_default_params();
