@@ -164,6 +164,32 @@ public class MainActivity extends Activity {
 			});
 		}
 
+		// 翻译要用 Download 里的模型，需要「所有文件访问」权限
+		if (android.os.Build.VERSION.SDK_INT >= 30
+				&& !android.os.Environment.isExternalStorageManager()) {
+			new android.app.AlertDialog.Builder(this)
+					.setTitle("需要文件访问权限")
+					.setMessage("翻译功能要读取 Download 里的模型文件（.gguf）。\n\n点「去设置」后，请选择「允许管理所有文件」。")
+					.setPositiveButton("去设置", new android.content.DialogInterface.OnClickListener() {
+						@Override
+						public void onClick(android.content.DialogInterface dialog, int which) {
+							try {
+								android.content.Intent i = new android.content.Intent(
+										android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+										android.net.Uri.parse("package:" + getPackageName()));
+								startActivity(i);
+							} catch (Throwable t) {
+								try {
+									startActivity(new android.content.Intent(
+											android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+								} catch (Throwable ignored) { }
+							}
+						}
+					})
+					.setNegativeButton("稍后", null)
+					.show();
+		}
+
 		tvBg = (TextView) findViewById(R.id.tv_bg);
 		tvBgValue = (TextView) findViewById(R.id.tv_bg_value);
 		findViewById(R.id.row_bg).setOnClickListener(new View.OnClickListener() {
