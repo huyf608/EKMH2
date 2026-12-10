@@ -150,7 +150,7 @@ public class PaddleOcr {
 			boolean[] mask = new boolean[pw * ph];
 			for (int y = 0; y < ph; y++)
 				for (int x = 0; x < pw; x++)
-					mask[y * pw + x] = prob[0][0][y][x] > 0.3f;
+					mask[y * pw + x] = prob[0][0][y][x] > 0.18f;
 
 			boolean[] seen = new boolean[pw * ph];
 			int[] stack = new int[pw * ph];
@@ -175,10 +175,10 @@ public class PaddleOcr {
 							if (mask[ni] && !seen[ni]) { seen[ni] = true; stack[top++] = ni; }
 						}
 				}
-				if (cnt < 12) continue;
+				if (cnt < 8) continue;
 				Rect rect = new Rect((int) (minX * sx), (int) (minY * sy),
 						(int) ((maxX + 1) * sx), (int) ((maxY + 1) * sy));
-				if (rect.width() < 6 || rect.height() < 6) continue;
+				if (rect.width() < 5 || rect.height() < 5) continue;
 				res.add(rect);
 			}
 			r.close();
