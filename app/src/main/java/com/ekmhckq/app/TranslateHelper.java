@@ -426,6 +426,11 @@ public class TranslateHelper {
 			if (lang == 0) lang = 2;          // Paddle 是日文字典，默认按日文
 			Rect box = line.box;
 			if (box.height() < 6 || box.width() < 10) continue;
+			// 过滤异常大的框（检测把整页当一个字时会这样）
+			if (box.width() > out.getWidth() * 0.6f || box.height() > out.getHeight() * 0.6f) {
+				log("paddle 跳过超大框 " + raw);
+				continue;
+			}
 
 			statLines++;
 			String zh = translate(lang == 2 ? jaZh : enZh, raw);
@@ -444,7 +449,8 @@ public class TranslateHelper {
 			bg.setColor(bgColor);
 			canvas.drawRect(cover, bg);
 			tp.setColor(luminance(bgColor) > 140 ? Color.BLACK : Color.WHITE);
-			tp.setTextSize(Math.max(14f, box.height() * 0.68f));
+			float size = Math.min(box.height() * 0.66f, out.getHeight() / 14f);
+			tp.setTextSize(Math.max(14f, size));
 			drawWrapped(canvas, zh.trim(), cover, tp);
 		}
 
