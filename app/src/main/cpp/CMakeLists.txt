@@ -14,4 +14,4 @@ set_target_properties(ggml PROPERTIES
 
 add_library(llama_bridge SHARED llama_bridge.cpp)
 target_include_directories(llama_bridge PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(llama_bridge llama ggml android log dl)
+target_link_libraries(llama_bridge llama android log dl)
