@@ -1,6 +1,8 @@
 name: publish-model
-
 on:
+  push:
+    paths:
+      - 'TRIGGER_MODEL_PUBLISH'
   workflow_dispatch:
 
 jobs:
@@ -9,19 +11,18 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - name: 从 HuggingFace 拉取 GGUF
         run: |
           curl -L --retry 5 -o Hy-MT1.5-1.8B-1.25bit.gguf \
             https://huggingface.co/tencent/Hy-MT1.5-1.8B-1.25bit-GGUF/resolve/main/Hy-MT1.5-1.8B-1.25bit.gguf
           ls -lh Hy-MT1.5-1.8B-1.25bit.gguf
           sha256sum Hy-MT1.5-1.8B-1.25bit.gguf | tee sha256.txt
-
-      - name: 发布到 release（tag: model）
+      - name: 发布到 release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: model
           name: Hy-MT 模型
-          body: "Hy-MT1.5-1.8B-1.25bit GGUF，供 EKMHCKQ 自动下载"
           files: |
             Hy-MT1.5-1.8B-1.25bit.gguf
             sha256.txt
