@@ -101,6 +101,23 @@ public class TranslateHelper {
 		} catch (Throwable ignored) { }
 	}
 
+	/** 是否已用 GGUF（Hy-MT）引擎 */
+	public static volatile boolean llamaReady = false;
+
+	/** 加载 Hy-MT 模型（阻塞，放到后台线程调用） */
+	public static boolean loadLlama(File gguf) {
+		if (llamaReady) return true;
+		try {
+			boolean ok = LlamaBridge.loadModel(gguf.getAbsolutePath(), 2048, 4);
+			llamaReady = ok;
+			android.util.Log.d("EKTR", "llama load " + ok + " path=" + gguf);
+			return ok;
+		} catch (Throwable t) {
+			android.util.Log.e("EKTR", "llama load failed: " + t);
+			return false;
+		}
+	}
+
 	private static TextRecognizer buildJa() {
 		try {
 			Class<?> c = Class.forName(
@@ -320,6 +337,17 @@ public class TranslateHelper {
 	}
 
 	private static String translate(Translator tr, String text) {
+		if (llamaReady) {
+			try {
+				String prompt = "<|im_start|>user\n将下面的文本翻译成中文，不要额外解释：\n\n"
+						+ text + "<|im_end|>\n<|im_start|>assistant\n";
+				String r = LlamaBridge.generate(prompt, 160);
+				android.util.Log.d("EKTR", "hy: " + text + " -> " + r);
+				if (r != null && !r.trim().isEmpty()) return r.trim();
+			} catch (Throwable t) {
+				android.util.Log.e("EKTR", "hy failed: " + t);
+			}
+		}
 		if (tr == null) return null;
 		final CountDownLatch latch = new CountDownLatch(1);
 		final String[] holder = new String[1];
