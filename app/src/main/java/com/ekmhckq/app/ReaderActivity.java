@@ -834,50 +834,63 @@ public class ReaderActivity extends Activity {
 		d.setCancelable(false);
 		d.show();
 
-		// 先在后台准备模型（找不到就下载），再逐页翻译
+		// 后台准备模型（找不到就下载），就绪后再逐页翻译
 		new Thread(new Runnable() {
 			@Override
 			public void run() {
-				if (!TranslateHelper.llamaReady) {
-					ui.post(new Runnable() {
-						@Override
-						public void run() {
-							msg.setText("正在查找翻译模型…");
-						}
-					});
-					ModelManager.ensureModel(ReaderActivity.this, new ModelManager.Callback() {
-						@Override public void onProgress(final long done, final long total) {
-							ui.post(new Runnable() {
-								@Override
-								public void run() {
-									int p = total > 0 ? (int) (done * 100 / total) : 0;
-									bar.setMax(100);
-									bar.setProgress(p);
-									pct.setText(p + "%");
-									msg.setText("正在下载翻译模型 " + (done >> 20) + " / " + (total >> 20) + " MB");
-								}
-							});
-						}
-						@Override public void onDone(final File model) {
-							ui.post(new Runnable() {
-								@Override
-								public void run() {
-									msg.setText("正在加载翻译引擎（约 5~10 秒）…");
-									bar.setIndeterminate(true);
-								}
-							});
-							TranslateHelper.loadLlama(model);
-						}
-						@Override public void onError(final String m) {
-							ui.post(new Runnable() {
-								@Override
-								public void run() {
-									msg.setText(m + "，将使用在线引擎");
-								}
-							});
-						}
-					});
+				if (TranslateHelper.llamaReady) {
+					startPageTranslate(src, chapterDir, d, bar, msg, pct);
+					return;
 				}
+				ui.post(new Runnable() {
+					@Override
+					public void run() { msg.setText("正在查找翻译模型…"); }
+				});
+				ModelManager.ensureModel(ReaderActivity.this, new ModelManager.Callback() {
+					@Override public void onProgress(final long done, final long total) {
+						ui.post(new Runnable() {
+							@Override
+							public void run() {
+								int p = total > 0 ? (int) (done * 100 / total) : 0;
+								bar.setIndeterminate(false);
+								bar.setMax(100);
+								bar.setProgress(p);
+								pct.setText(p + "%");
+								msg.setText("正在下载翻译模型 " + (done >> 20) + " / " + (total >> 20) + " MB");
+							}
+						});
+					}
+					@Override public void onDone(final File model) {
+						ui.post(new Runnable() {
+							@Override
+							public void run() {
+								msg.setText("正在加载翻译引擎（约 5~10 秒）…");
+								pct.setText("");
+								bar.setIndeterminate(true);
+							}
+						});
+						TranslateHelper.loadLlama(model);
+						startPageTranslate(src, chapterDir, d, bar, msg, pct);
+					}
+					@Override public void onError(final String m) {
+						ui.post(new Runnable() {
+							@Override
+							public void run() { msg.setText(m + "，改用内置引擎"); }
+						});
+						startPageTranslate(src, chapterDir, d, bar, msg, pct);
+					}
+				});
+			}
+		}).start();
+	}
+
+	/** 逐页翻译（模型已就绪，或回退 ML Kit） */
+	private void startPageTranslate(final List<File> src, final File chapterDir,
+			final android.app.Dialog d, final android.widget.ProgressBar bar,
+			final android.widget.TextView msg, final android.widget.TextView pct) {
+		new Thread(new Runnable() {
+			@Override
+			public void run() {
 				File outDir = new File(getCacheDir(), "translated/" + chapterDir.getName());
 				final List<File> outs = TranslateHelper.translateAll(ReaderActivity.this, src, outDir,
 						new TranslateHelper.Progress() {
@@ -886,6 +899,8 @@ public class ReaderActivity extends Activity {
 								ui.post(new Runnable() {
 									@Override
 									public void run() {
+										bar.setIndeterminate(false);
+										bar.setMax(total);
 										bar.setProgress(index + 1);
 										pct.setText((index + 1) * 100 / Math.max(1, total) + "%");
 										msg.setText("正在翻译 " + (index + 1) + "/" + total + "：" + name);
