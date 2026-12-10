@@ -37,6 +37,20 @@ public class TranslateHelper {
 
 	/** 上一次翻译的统计：识别行数 / 成功译出行数 */
 	public static volatile int statLines = 0;
+	private static java.io.FileWriter debugWriter;
+
+	private static void log(String msg) {
+		android.util.Log.d("EKTR", msg);
+		try {
+			if (debugWriter == null) {
+				File dir = new File("/sdcard/Download/DSH-Go");
+				dir.mkdirs();
+				debugWriter = new java.io.FileWriter(new File(dir, "translate_debug.txt"), true);
+			}
+			debugWriter.write(msg + "\n");
+			debugWriter.flush();
+		} catch (Throwable ignored) { }
+	}
 	public static volatile int statTranslated = 0;
 
 	private static TextRecognizer latin;
@@ -154,9 +168,15 @@ public class TranslateHelper {
 			File f = src.get(i);
 			File dst = new File(outDir, baseName(f.getName()) + ".png");
 			try {
-				if (!dst.exists() || dst.length() < 1024) {
+				if (dst.exists() && dst.length() >= 1024) {
+					log("page " + f.getName() + " 使用缓存");
+					out.add(dst);
+					if (cb != null) cb.onPage(i, total, f.getName() + "（缓存）");
+					continue;
+				}
+				{
 					Bitmap bmp = BitmapFactory.decodeFile(f.getAbsolutePath());
-					android.util.Log.d("EKTR", "page " + f.getName() + " bmp="
+					log("page " + f.getName() + " bmp="
 							+ (bmp == null ? "null" : bmp.getWidth() + "x" + bmp.getHeight()));
 					if (bmp == null) continue;
 					Bitmap tr = translateImage(bmp);
@@ -376,7 +396,7 @@ public class TranslateHelper {
 		final List<Text.TextBlock> out = new ArrayList<Text.TextBlock>();
 		final Throwable[] err = new Throwable[1];
 		if (r == null) {
-			android.util.Log.w("EKTR", "recognizer == null");
+			log("recognizer == null");
 			return out;
 		}
 		long t0 = System.currentTimeMillis();
@@ -385,19 +405,19 @@ public class TranslateHelper {
 			r.process(img)
 					.addOnSuccessListener(t -> {
 						out.addAll(t.getTextBlocks());
-						android.util.Log.d("EKTR", "ocr ok blocks=" + t.getTextBlocks().size());
+						log("ocr ok blocks=" + t.getTextBlocks().size());
 						latch.countDown();
 					})
 					.addOnFailureListener(e -> {
 						err[0] = e;
-						android.util.Log.e("EKTR", "ocr failed: " + e);
+						log("ocr FAILED: " + e);
 						latch.countDown();
 					});
 		} catch (Throwable t) {
-			android.util.Log.e("EKTR", "ocr throw: " + t);
+			log("ocr THROW: " + t);
 		}
 		boolean done = latch.await(60, TimeUnit.SECONDS);
-		android.util.Log.d("EKTR", "ocr done=" + done + " blocks=" + out.size()
+		log("ocr done=" + done + " blocks=" + out.size()
 				+ " ms=" + (System.currentTimeMillis() - t0) + " err=" + err[0]);
 		return out;
 	}
