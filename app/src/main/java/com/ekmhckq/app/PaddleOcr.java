@@ -162,8 +162,11 @@ public class PaddleOcr {
 				}
 				if (cnt < 20) continue;
 				float sx = (float) w / pw, sy = (float) h / ph;
-				Rect rect = new Rect((int) (minX * sx), (int) (minY * sy),
-						(int) ((maxX + 1) * sx), (int) ((maxY + 1) * sy));
+				// DBNet 正常要 unclip 外扩，这里简化成外扩 25%
+				float padX = (maxX - minX) * 0.25f * sx + 3;
+				float padY = (maxY - minY) * 0.25f * sy + 3;
+				Rect rect = new Rect((int) Math.max(0, minX * sx - padX), (int) Math.max(0, minY * sy - padY),
+						(int) Math.min(w - 1, (maxX + 1) * sx + padX), (int) Math.min(h - 1, (maxY + 1) * sy + padY));
 				if (rect.width() < 8 || rect.height() < 8) continue;
 				res.add(rect);
 			}
