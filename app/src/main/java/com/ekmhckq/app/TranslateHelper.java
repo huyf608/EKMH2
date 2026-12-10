@@ -141,7 +141,7 @@ public class TranslateHelper {
 			if (ctx != null) {
 				threads = UiTheme.fastMode(ctx) ? UiTheme.maxThreads() : 4;
 			}
-			log("llama 线程数=" + threads);
+			log("llama 线程数=" + threads + " 后端=" + LlamaBridge.loadedCpu);
 			boolean ok = LlamaBridge.loadModel(gguf.getAbsolutePath(), 2048, threads);
 			llamaReady = ok;
 			if (ok) {
