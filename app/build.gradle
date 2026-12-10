@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ekmhckq.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.ekmhckq.app"
+        minSdk 33
+        targetSdk 31
+        versionCode 6
+        versionName "1.5"
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file("ekmhckq.jks")
+            storePassword "eklxbzfy123"
+            keyAlias "eklxbzfy"
+            keyPassword "eklxbzfy123"
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        // vendor 源码里有重复的 META-INF 时才需要，先留空
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'com.google.mlkit:text-recognition:16.0.0'
+    implementation 'com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.0'
+    implementation 'com.google.mlkit:translate:17.0.3'
+}

@@ -1,0 +1,92 @@
+package com.ekmhckq.app;
+
+import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+
+/** 全局深浅色与卡片样式，供引导页、视频页等复用 */
+public final class UiTheme {
+
+	private UiTheme() {
+	}
+
+	public static boolean dark(Context c) {
+		return c.getSharedPreferences("ekmhckq", 0).getBoolean("dark_ui", false);
+	}
+
+	/** 高性能模式：更快的解压缓冲与并行缩略图（默认关闭） */
+	public static boolean fastMode(Context c) {
+		return c.getSharedPreferences("ekmhckq", 0).getBoolean("fast_mode", false);
+	}
+
+	/** 设备可用的最大线程数（至少 3） */
+	public static int maxThreads() {
+		return Math.max(3, Runtime.getRuntime().availableProcessors());
+	}
+
+	/** 高性能模式的线程数：3 ~ 最高，默认 4 */
+	public static int fastThreads(Context c) {
+		int max = maxThreads();
+		int def = Math.min(4, max);
+		int v = c.getSharedPreferences("ekmhckq", 0).getInt("fast_threads", def);
+		return Math.max(3, Math.min(max, v));
+	}
+
+	public static int bg(Context c) {
+		return dark(c) ? 0xFF0D0D11 : 0xFFF5F6F8;
+	}
+
+	public static int text(Context c) {
+		return dark(c) ? 0xFF8A8A96 : 0xFF1A1A1C;
+	}
+
+	/** 按钮文字：比正文更亮，保证在深色卡片上可读 */
+	public static int buttonText(Context c) {
+		return dark(c) ? 0xFFDCDCE4 : 0xFF1A1A1C;
+	}
+
+	public static int sub(Context c) {
+		return dark(c) ? 0xFF8A8A96 : 0xFF6E6E78;
+	}
+
+	public static int cardColor(Context c) {
+		return dark(c) ? 0x14FFFFFF : 0xFFFFFFFF;
+	}
+
+	public static int strokeColor(Context c) {
+		return dark(c) ? 0x1FFFFFFF : 0xFFE6E8EE;
+	}
+
+	public static GradientDrawable card(Context c) {
+		GradientDrawable g = new GradientDrawable();
+		g.setCornerRadius(dp(c, 18));
+		g.setColor(cardColor(c));
+		g.setStroke(dp(c, 1), strokeColor(c));
+		return g;
+	}
+
+	public static GradientDrawable button(Context c) {
+		GradientDrawable g = new GradientDrawable();
+		g.setCornerRadius(dp(c, 14));
+		g.setColor(dark(c) ? 0x1AFFFFFF : 0xFFEDF0F5);
+		g.setStroke(dp(c, 1), strokeColor(c));
+		return g;
+	}
+
+	/** 状态栏/导航栏颜色与图标明暗跟随主题 */
+	public static void applySystemBars(android.app.Activity a) {
+		boolean dark = dark(a);
+		android.view.Window w = a.getWindow();
+		int color = dark ? 0xFF0D0D11 : 0xFFF5F6F8;
+		w.setStatusBarColor(color);
+		w.setNavigationBarColor(color);
+
+		int flags = w.getDecorView().getSystemUiVisibility();
+		if (dark) flags &= ~android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+		else flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+		w.getDecorView().setSystemUiVisibility(flags);
+	}
+
+	public static int dp(Context c, int v) {
+		return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f);
+	}
+}

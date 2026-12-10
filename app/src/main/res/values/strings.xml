@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">EKMHCKQ</string>
+    <string name="splash_title">EKMHCKQ</string>
+    <string name="splash_subtitle">遇事不决，可问春风\n春风不语，即随本心\n可若本心坚定，怎会遇事不决</string>
+    <string name="tab_imported">已导入</string>
+    <string name="tab_import">导入</string>
+    <string name="pick_archive">选择压缩包或图片（zip / 7z / tar / gz / bz2 / xz / zst / lz4）</string>
+    <string name="archive_status_idle">支持 zip、7z、tar、gz、bz2、xz、zstd、lz4，加密 ZIP 会提示输入密码</string>
+    <string name="empty_imported">还没有导入的图片</string>
+    <string name="prev_chapter">上一章</string>
+    <string name="next_chapter">下一章</string>
+    <string name="nav_catalog">目录</string>
+    <string name="nav_night">夜间</string>
+    <string name="nav_settings">设置</string>
+    <string name="nav_qr">二维码</string>
+    <string name="qr_id">抖音号：83819234809</string>
+    <string name="qr_hint">抖音扫一扫，立即关注我</string>
+    <string name="nav_auto">自动播放</string>
+    <string name="nav_pause">暂停</string>
+    <string name="nav_speed">速度</string>
+    <string name="guide_text">一、导入\n· 底部「导入」→ 选择压缩包（zip / 7z / tar / gz / bz2 / xz / lz4）或单张图片；\n· 加密 ZIP 会弹窗要求输入密码，输错可重试；\n· 同一个压缩包按内容指纹识别，重复导入会提示并跳过；\n· 包内有多个文件夹时会弹出选择框：可全部解压、把勾选的合并成一项，或每项单独成章；\n· 已支持 zip / 7z / tar / tar.gz / tar.bz2 / tar.xz / tar.zst / tar.lz4。\n\n二、已导入\n· 每一格是一个章节：封面、张数、来源文件夹名；\n· 点击进入阅读；\n· 长按进入多选，可勾选、全选、批量删除；删除会同时清理原图与缩略图；\n· 已经加入册的章节不会出现在这里。\n\n三、册\n· 「新建册」→ 按顺序点选章节 → 命名保存；\n· 点册进入章节列表：可点某一章单独看，也可从第一章连续阅读；\n· 看过之后，「从上次阅读开始」可以接着上次的章节与页数；\n· 长按册可重命名 / 多选删除 / 删除（只拆组合，不删图片）。\n\n四、阅读\n· 页面上下连续拼接，直接滑动；\n· 底部进度条可拖动跳页，短章节会自动禁用；\n· 单章阅读没有上一章 / 下一章按钮；\n· 在册里翻到章末后继续上滑，会进入下一章，最后一章会提示；\n· 轻点画面隐藏底部控制栏与返回键，再点恢复，滑动不会误触。\n\n五、夜间 / 自动播放 / 速度\n· 夜间：阅读页黑底与白底切换；\n· 自动播放：画面匀速下滚，手指一碰立即暂停；\n· 速度：0.5× 到 4×，播放中可随时调整。\n\n六、设置\n· 深色界面：切换深色 / 浅色外观，默认浅色；\n· 高性能模式：更大的解压缓冲、并行解压与生成缩略图；\n· 线程数：开启高性能模式后展开，可调 3 到设备最高；\n· 自定义背景图：选一张图片作为主界面背景，可随时恢复默认；\n· 二维码：查看作者抖音号。\n\n七、底部导航\n· 已导入 / 册 / 导入 / 设置，点击切换，也可按住底栏左右拖动。</string>
+</resources>

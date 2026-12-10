@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/splash_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FAFAFA"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:paddingBottom="90dp">
+
+    <ImageView
+        android:layout_width="132dp"
+        android:layout_height="132dp"
+        android:contentDescription="@string/app_name"
+        android:src="@drawable/splash_icon" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:letterSpacing="0.06"
+        android:id="@+id/splash_title"
+        android:text="@string/splash_title"
+        android:textColor="#1A1A1A"
+        android:textSize="21sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="22dp"
+        android:gravity="center"
+        android:letterSpacing="0.04"
+        android:lineSpacingMultiplier="1.9"
+        android:id="@+id/splash_sub"
+        android:text="@string/splash_subtitle"
+        android:textColor="#9A9A9A"
+        android:textSize="12sp" />
+
+</LinearLayout>
