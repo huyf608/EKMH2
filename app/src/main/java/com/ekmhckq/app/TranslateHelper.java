@@ -101,6 +101,14 @@ public class TranslateHelper {
 		} catch (Throwable ignored) { }
 	}
 
+	/** 固定系统提示词：把模型设定成翻译引擎 */
+	private static final String SYS_PROMPT =
+			"你是一个翻译引擎。把用户发来的文本翻译成简体中文，只输出译文，不要解释、不要加引号。";
+	private static final String USER_PREFIX =
+			"<|im_start|>system\n" + SYS_PROMPT + "<|im_end|>\n<|im_start|>user\n";
+	private static final String USER_SUFFIX =
+			"<|im_end|>\n<|im_start|>assistant\n";
+
 	/** 是否已用 GGUF（Hy-MT）引擎 */
 	public static volatile boolean llamaReady = false;
 
@@ -110,6 +118,12 @@ public class TranslateHelper {
 		try {
 			boolean ok = LlamaBridge.loadModel(gguf.getAbsolutePath(), 2048, 4);
 			llamaReady = ok;
+			if (ok) {
+				// 预热：先让模型按系统提示词进入翻译状态
+				try {
+					LlamaBridge.generate(USER_PREFIX + "Hello" + USER_SUFFIX, 16);
+				} catch (Throwable ignored) { }
+			}
 			android.util.Log.d("EKTR", "llama load " + ok + " path=" + gguf);
 			return ok;
 		} catch (Throwable t) {
@@ -339,8 +353,7 @@ public class TranslateHelper {
 	private static String translate(Translator tr, String text) {
 		if (llamaReady) {
 			try {
-				String prompt = "<|im_start|>user\n将下面的文本翻译成中文，不要额外解释：\n\n"
-						+ text + "<|im_end|>\n<|im_start|>assistant\n";
+				String prompt = USER_PREFIX + text + USER_SUFFIX;
 				String r = LlamaBridge.generate(prompt, 160);
 				android.util.Log.d("EKTR", "hy: " + text + " -> " + r);
 				if (r != null && !r.trim().isEmpty()) return r.trim();
