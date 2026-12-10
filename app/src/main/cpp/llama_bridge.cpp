@@ -48,7 +48,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, jint nCtx, jint nThreads) {
     const char *p = env->GetStringUTFChars(path, nullptr);
     llama_log_set(log_cb, nullptr);
-    load_cpu_backends();
+    ggml_backend_load_all();   // 在 libggml.so 里，扫描并注册 CPU 后端
     llama_backend_init();
     {
         size_t n = ggml_backend_dev_count();
