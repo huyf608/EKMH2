@@ -111,7 +111,7 @@ public class TranslateHelper {
 				.addOnSuccessListener(v -> latch.countDown())
 				.addOnFailureListener(e -> latch.countDown());
 		try {
-			latch.await(30, TimeUnit.SECONDS);
+			latch.await(8, TimeUnit.SECONDS);
 		} catch (Throwable ignored) { }
 	}
 
@@ -529,7 +529,7 @@ public class TranslateHelper {
 				.addOnSuccessListener(s -> { holder[0] = s; latch.countDown(); })
 				.addOnFailureListener(e -> latch.countDown());
 		try {
-			latch.await(10, TimeUnit.SECONDS);
+			latch.await(3, TimeUnit.SECONDS);
 		} catch (Throwable ignored) { }
 		return holder[0];
 	}
