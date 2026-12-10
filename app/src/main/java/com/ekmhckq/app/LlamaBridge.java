@@ -26,7 +26,7 @@ public class LlamaBridge {
 		System.loadLibrary("llama_bridge");
 	}
 
-	public static native boolean loadModel(String path, int nCtx, int nThreads);
+	public static native boolean loadModel(String path, int nCtx, int nThreads, String libDir);
 
 	public static native String generate(String prompt, int maxTokens);
 
