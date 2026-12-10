@@ -869,8 +869,14 @@ public class ReaderActivity extends Activity {
 								bar.setIndeterminate(true);
 							}
 						});
-						TranslateHelper.loadLlama(model);
-						startPageTranslate(src, chapterDir, d, bar, msg, pct);
+						// 模型加载必须放后台线程，否则主线程卡死（就是"一直加载"的原因）
+						new Thread(new Runnable() {
+							@Override
+							public void run() {
+								TranslateHelper.loadLlama(model);
+								startPageTranslate(src, chapterDir, d, bar, msg, pct);
+							}
+						}).start();
 					}
 					@Override public void onError(final String m) {
 						ui.post(new Runnable() {
