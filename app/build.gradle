@@ -52,4 +52,7 @@ dependencies {
     implementation 'com.google.mlkit:text-recognition:16.0.0'
     implementation 'com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.0'
     implementation 'com.google.mlkit:translate:17.0.3'
+    // 本地 NMT：ONNX Runtime + 纯 Java SentencePiece
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.0'
+    implementation 'io.github.eix128:sentencepiece4j:1.0.2'
 }

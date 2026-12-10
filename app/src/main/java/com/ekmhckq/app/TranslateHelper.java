@@ -182,6 +182,7 @@ public class TranslateHelper {
 		Canvas canvas = new Canvas(out);
 		Paint bg = new Paint();
 		bg.setColor(0xF2000000);
+		Paint bg2 = new Paint();
 		Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
 		tp.setColor(Color.WHITE);
 
@@ -211,7 +212,12 @@ public class TranslateHelper {
 						Math.max(0, box.top - padV),
 						Math.min(out.getWidth(), box.right + padR),
 						Math.min(out.getHeight(), box.bottom + padV));
-				canvas.drawRect(cover, bg);
+
+				// 取文字附近背景色做覆盖色，文字按对比度自动选黑或白
+				int bgColor = sampleBackground(out, box);
+				bg2.setColor(bgColor);
+				canvas.drawRect(cover, bg2);
+				tp.setColor(luminance(bgColor) > 140 ? Color.BLACK : Color.WHITE);
 				tp.setTextSize(Math.max(16f, box.height() * 0.66f));
 				drawWrapped(canvas, zh, cover, tp);
 			}
@@ -249,6 +255,51 @@ public class TranslateHelper {
 			return new Rect(w - 1 - r.bottom, r.left, w - 1 - r.top, r.right);
 		}
 		return r;
+	}
+
+	/** 采样文字框上下一圈的像素，取中位色作为背景色 */
+	private static int sampleBackground(Bitmap img, Rect box) {
+		try {
+			int[] rs = new int[64], gs = new int[64], bs = new int[64];
+			int n = 0;
+			int top = Math.max(0, box.top - 4);
+			int bottom = Math.min(img.getHeight() - 1, box.bottom + 4);
+			int left = Math.max(0, box.left);
+			int right = Math.min(img.getWidth() - 1, box.right);
+			int stepX = Math.max(1, (right - left) / 16);
+			int stepY = Math.max(1, (bottom - top) / 8);
+			for (int x = left; x <= right && n < 64; x += stepX) {
+				rs[n] = (img.getPixel(x, top) >> 16) & 0xFF;
+				gs[n] = (img.getPixel(x, top) >> 8) & 0xFF;
+				bs[n] = img.getPixel(x, top) & 0xFF;
+				n++;
+				if (n < 64) {
+					rs[n] = (img.getPixel(x, bottom) >> 16) & 0xFF;
+					gs[n] = (img.getPixel(x, bottom) >> 8) & 0xFF;
+					bs[n] = img.getPixel(x, bottom) & 0xFF;
+					n++;
+				}
+			}
+			for (int y = top; y <= bottom && n < 64; y += stepY) {
+				rs[n] = (img.getPixel(left, y) >> 16) & 0xFF;
+				gs[n] = (img.getPixel(left, y) >> 8) & 0xFF;
+				bs[n] = img.getPixel(left, y) & 0xFF;
+				n++;
+			}
+			if (n == 0) return 0xF2000000;
+			java.util.Arrays.sort(rs, 0, n);
+			java.util.Arrays.sort(gs, 0, n);
+			java.util.Arrays.sort(bs, 0, n);
+			int m = n / 2;
+			return 0xFF000000 | (rs[m] << 16) | (gs[m] << 8) | bs[m];
+		} catch (Throwable t) {
+			return 0xF2000000;
+		}
+	}
+
+	private static int luminance(int color) {
+		int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
+		return (r * 299 + g * 587 + b * 114) / 1000;
 	}
 
 	private static void drawWrapped(Canvas c, String text, Rect box, Paint p) {
