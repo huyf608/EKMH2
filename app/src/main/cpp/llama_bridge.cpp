@@ -50,38 +50,32 @@ Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, ji
     llama_log_set(log_cb, nullptr);
     // load_all 只扫系统路径，Android 的后端库在 APK 的 lib 目录，必须显式 load
     bridge_log("loadModel begin");
-    // 关键：不要链接 libggml（否则运行时会有两份注册表导致崩溃）
-    // 用 dlopen + dlsym 走唯一实例
-    if (libDir != nullptr) {
-        const char *dir = env->GetStringUTFChars(libDir, nullptr);
-        char path[512];
-        // 先让 libggml 以唯一实例加载
-        snprintf(path, sizeof path, "%s/libggml.so", dir);
-        void *h = dlopen(path, RTLD_NOW | RTLD_GLOBAL);
-        bridge_log(h ? "libggml dlopen ok" : "libggml dlopen FAILED");
-        if (h) {
-            typedef void *(*load_fn)(const char *);
-            load_fn loadf = (load_fn) dlsym(h, "ggml_backend_load");
-            bridge_log(loadf ? "dlsym ggml_backend_load ok" : "dlsym FAILED");
-            if (loadf) {
-                const char *names[] = {
-                    "libggml-cpu-android_armv9.2_2.so", "libggml-cpu-android_armv9.2_1.so",
-                    "libggml-cpu-android_armv9.0_1.so", "libggml-cpu-android_armv8.6_1.so",
-                    "libggml-cpu-android_armv8.2_2.so", "libggml-cpu-android_armv8.2_1.so",
-                    "libggml-cpu-android_armv8.0_1.so"
-                };
-                for (int i = 0; i < 7; i++) {
-                    char full[512];
-                    snprintf(full, sizeof full, "%s/%s", dir, names[i]);
-                    void *reg = loadf(full);
-                    char msg[600];
-                    snprintf(msg, sizeof msg, "load(%s) -> %p", names[i], reg);
-                    bridge_log(msg);
-                    if (reg) break;
-                }
+    // libggml 已在 Java 静态块里 System.loadLibrary 加载过，
+    // 这里从全局符号表直接取函数指针（dlopen 完整路径在 Android 上会被拒）
+    {
+        typedef void *(*load_fn)(const char *);
+        load_fn loadf = (load_fn) dlsym(RTLD_DEFAULT, "ggml_backend_load");
+        bridge_log(loadf ? "dlsym(RTLD_DEFAULT, ggml_backend_load) ok"
+                         : "dlsym(RTLD_DEFAULT) FAILED");
+        if (loadf && libDir != nullptr) {
+            const char *dir = env->GetStringUTFChars(libDir, nullptr);
+            const char *names[] = {
+                "libggml-cpu-android_armv9.2_2.so", "libggml-cpu-android_armv9.2_1.so",
+                "libggml-cpu-android_armv9.0_1.so", "libggml-cpu-android_armv8.6_1.so",
+                "libggml-cpu-android_armv8.2_2.so", "libggml-cpu-android_armv8.2_1.so",
+                "libggml-cpu-android_armv8.0_1.so"
+            };
+            for (int i = 0; i < 7; i++) {
+                char full[512];
+                snprintf(full, sizeof full, "%s/%s", dir, names[i]);
+                void *reg = loadf(full);
+                char msg[600];
+                snprintf(msg, sizeof msg, "load(%s) -> %p", names[i], reg);
+                bridge_log(msg);
+                if (reg != nullptr) break;
             }
+            env->ReleaseStringUTFChars(libDir, dir);
         }
-        env->ReleaseStringUTFChars(libDir, dir);
     }
     bridge_log("backend setup done");
     bridge_log("backend setup done");
