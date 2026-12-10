@@ -35,6 +35,10 @@ public class TranslateHelper {
 		void onPage(int index, int total, String name);
 	}
 
+	/** 上一次翻译的统计：识别行数 / 成功译出行数 */
+	public static volatile int statLines = 0;
+	public static volatile int statTranslated = 0;
+
 	private static TextRecognizer latin;
 	private static TextRecognizer ja;
 	private static Translator enZh;
@@ -51,6 +55,9 @@ public class TranslateHelper {
 		jaZh = Translation.getClient(new TranslatorOptions.Builder()
 				.setSourceLanguage(TranslateLanguage.JAPANESE)
 				.setTargetLanguage(TranslateLanguage.CHINESE).build());
+		// 必须等模型就绪，否则 translate 直接失败
+		awaitModel(enZh);
+		awaitModel(jaZh);
 	}
 
 	/** 首次启动把 assets 里内置的翻译模型复制到 ML Kit 模型目录 */
@@ -83,6 +90,17 @@ public class TranslateHelper {
 		for (String ch : children) copyAssetDir(c, path + "/" + ch, new File(dest, ch));
 	}
 
+	private static void awaitModel(Translator tr) {
+		if (tr == null) return;
+		final CountDownLatch latch = new CountDownLatch(1);
+		tr.downloadModelIfNeeded()
+				.addOnSuccessListener(v -> latch.countDown())
+				.addOnFailureListener(e -> latch.countDown());
+		try {
+			latch.await(30, TimeUnit.SECONDS);
+		} catch (Throwable ignored) { }
+	}
+
 	private static TextRecognizer buildJa() {
 		try {
 			Class<?> c = Class.forName(
@@ -98,6 +116,8 @@ public class TranslateHelper {
 	/** 逐张翻译；返回译文文件列表（顺序与入参一致） */
 	public static List<File> translateAll(Context c, List<File> src, File outDir, Progress cb) {
 		init(c);
+		statLines = 0;
+		statTranslated = 0;
 		outDir.mkdirs();
 		List<File> out = new ArrayList<File>();
 		int total = src.size();
@@ -160,8 +180,11 @@ public class TranslateHelper {
 				Rect box = line.getBoundingBox();
 				if (box == null || box.height() < 6 || box.width() < 10) continue;
 
+				statLines++;
 				String zh = translate(lang == 2 ? jaZh : enZh, raw);
+				android.util.Log.d("EKTR", "line(" + (lang == 2 ? "ja" : "en") + "): " + raw + " -> " + zh);
 				if (zh == null || zh.trim().isEmpty()) continue;
+				statTranslated++;
 
 				canvas.drawRect(box.left, box.top, box.right, box.bottom, bg);
 				tp.setTextSize(Math.max(16f, box.height() * 0.72f));

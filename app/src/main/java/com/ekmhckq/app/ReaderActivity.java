@@ -865,7 +865,9 @@ public class ReaderActivity extends Activity {
 						pages.addAll(outs);
 						translated = true;
 						refreshPages();
-						toast("已显示译文，再点一次可切回原图");
+						toast("已显示译文（识别 " + TranslateHelper.statLines
+								+ " 行，译出 " + TranslateHelper.statTranslated
+								+ " 行），再点一次可切回原图");
 					}
 				});
 			}
