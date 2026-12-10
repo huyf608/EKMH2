@@ -8,6 +8,15 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
+// 把 llama.cpp 的原生日志写到文件，便于排查加载失败
+#include <cstdio>
+static FILE *g_log = nullptr;
+static void log_cb(ggml_log_level level, const char *text, void *user) {
+    if (!g_log) g_log = fopen("/sdcard/Download/DSH-Go/llama_native.log", "a");
+    if (g_log) { fputs(text, g_log); fflush(g_log); }
+    __android_log_print(ANDROID_LOG_ERROR, "LlamaNative", "%s", text);
+}
+
 static llama_model   *g_model = nullptr;
 static llama_context *g_ctx   = nullptr;
 static const llama_vocab *g_vocab = nullptr;
@@ -15,13 +24,14 @@ static const llama_vocab *g_vocab = nullptr;
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, jint nCtx, jint nThreads) {
     const char *p = env->GetStringUTFChars(path, nullptr);
+    llama_log_set(log_cb, nullptr);
     llama_backend_init();
 
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
     g_model = llama_model_load_from_file(p, mp);
     env->ReleaseStringUTFChars(path, p);
-    if (!g_model) { LOGE("load model failed"); return JNI_FALSE; }
+    if (!g_model) { LOGE("load model failed (see llama_native.log)"); return JNI_FALSE; }
 
     g_vocab = llama_model_get_vocab(g_model);
 
