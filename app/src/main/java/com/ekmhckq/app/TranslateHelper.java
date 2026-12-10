@@ -209,15 +209,19 @@ public class TranslateHelper {
 			work = Bitmap.createScaledBitmap(src, (int) (w * scale), (int) (h * scale), true);
 		}
 
-		// 先用 PaddleOCR（日文/竖排更强，且不依赖 GMS）
+		// 双识别：PaddleOCR（日文/竖排）与 ML Kit（英文）都跑，取行数多的
+		List<PaddleOcr.Line> pl = null;
 		if (PaddleOcr.init(ctx)) {
-			List<PaddleOcr.Line> pl = PaddleOcr.ocr(work);
-			if (!pl.isEmpty()) {
-				return drawPaddleLines(work, pl, w, h, scale);
-			}
+			pl = PaddleOcr.ocr(work);
 		}
-
 		List<Text.TextBlock> blocks = recognize(latin, work);
+		int mlLines = countLines(blocks);
+		int plLines = pl == null ? 0 : pl.size();
+		log("双识别：paddle=" + plLines + " mlkit=" + mlLines);
+
+		if (plLines > mlLines && plLines > 0) {
+			return drawPaddleLines(work, pl, w, h, scale);
+		}
 		int rot = 0;
 		if (ja != null) {
 			List<Text.TextBlock> jaBlocks = recognize(ja, work);
