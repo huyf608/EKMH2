@@ -39,7 +39,7 @@ public class TranslateHelper {
 	public static volatile int statLines = 0;
 	private static java.io.FileWriter debugWriter;
 
-	private static void log(String msg) {
+	static void log(String msg) {
 		android.util.Log.d("EKTR", msg);
 		try {
 			if (debugWriter == null) {
@@ -179,7 +179,7 @@ public class TranslateHelper {
 					log("page " + f.getName() + " bmp="
 							+ (bmp == null ? "null" : bmp.getWidth() + "x" + bmp.getHeight()));
 					if (bmp == null) continue;
-					Bitmap tr = translateImage(bmp);
+					Bitmap tr = translateImage(bmp, c);
 					FileOutputStream fos = new FileOutputStream(dst);
 					tr.compress(Bitmap.CompressFormat.PNG, 95, fos);
 					fos.close();
@@ -200,13 +200,21 @@ public class TranslateHelper {
 		return i > 0 ? n.substring(0, i) : n;
 	}
 
-	private static Bitmap translateImage(Bitmap src) throws Exception {
+	private static Bitmap translateImage(Bitmap src, Context ctx) throws Exception {
 		int w = src.getWidth(), h = src.getHeight();
 		float scale = 1f;
 		Bitmap work = src;
 		if (Math.max(w, h) < 1600) {
 			scale = 1600f / Math.max(w, h);
 			work = Bitmap.createScaledBitmap(src, (int) (w * scale), (int) (h * scale), true);
+		}
+
+		// 先用 PaddleOCR（日文/竖排更强，且不依赖 GMS）
+		if (PaddleOcr.init(ctx)) {
+			List<PaddleOcr.Line> pl = PaddleOcr.ocr(work);
+			if (!pl.isEmpty()) {
+				return drawPaddleLines(work, pl, w, h, scale);
+			}
 		}
 
 		List<Text.TextBlock> blocks = recognize(latin, work);
@@ -349,6 +357,51 @@ public class TranslateHelper {
 	private static int luminance(int color) {
 		int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
 		return (r * 299 + g * 587 + b * 114) / 1000;
+	}
+
+	/** 用 PaddleOCR 的行结果翻译并绘制 */
+	private static Bitmap drawPaddleLines(Bitmap work, List<PaddleOcr.Line> lines,
+			int origW, int origH, float scale) {
+		Bitmap out = work.copy(Bitmap.Config.ARGB_8888, true);
+		Canvas canvas = new Canvas(out);
+		Paint bg = new Paint();
+		Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+		tp.setColor(Color.BLACK);
+
+		for (PaddleOcr.Line line : lines) {
+			String raw = line.text.trim();
+			if (raw.isEmpty()) continue;
+			int lang = detectLang(raw);
+			if (lang == 0) lang = 2;          // Paddle 是日文字典，默认按日文
+			Rect box = line.box;
+			if (box.height() < 6 || box.width() < 10) continue;
+
+			statLines++;
+			String zh = translate(lang == 2 ? jaZh : enZh, raw);
+			log("paddle(" + (lang == 2 ? "ja" : "en") + "): " + raw + " -> " + zh);
+			if (zh == null || zh.trim().isEmpty()) continue;
+			statTranslated++;
+
+			int padL = Math.max(2, box.height() / 8);
+			int padR = Math.max(8, box.height() / 2);
+			int padV = Math.max(1, box.height() / 10);
+			Rect cover = new Rect(
+					Math.max(0, box.left - padL), Math.max(0, box.top - padV),
+					Math.min(out.getWidth(), box.right + padR),
+					Math.min(out.getHeight(), box.bottom + padV));
+			bg.setColor(sampleBackground(out, box));
+			canvas.drawRect(cover, bg);
+			tp.setColor(luminance(sampleBackground(out, box)) > 140 ? Color.BLACK : Color.WHITE);
+			tp.setTextSize(Math.max(14f, box.height() * 0.68f));
+			drawWrapped(canvas, zh.trim(), cover, tp);
+		}
+
+		if (scale != 1f) {
+			Bitmap back = Bitmap.createScaledBitmap(out, origW, origH, true);
+			out.recycle();
+			return back;
+		}
+		return out;
 	}
 
 	private static void drawWrapped(Canvas c, String text, Rect box, Paint p) {
