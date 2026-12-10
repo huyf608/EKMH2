@@ -345,12 +345,37 @@ public class TranslateHelper {
 		try {
 			int[] rs = new int[64], gs = new int[64], bs = new int[64];
 			int n = 0;
+			boolean vertical = box.height() > box.width() * 1.4f;
 			int top = Math.max(0, box.top - 4);
 			int bottom = Math.min(img.getHeight() - 1, box.bottom + 4);
-			int left = Math.max(0, box.left);
-			int right = Math.min(img.getWidth() - 1, box.right);
+			int left = Math.max(0, box.left - 4);
+			int right = Math.min(img.getWidth() - 1, box.right + 4);
 			int stepX = Math.max(1, (right - left) / 16);
 			int stepY = Math.max(1, (bottom - top) / 8);
+			if (vertical) {
+				// 竖排：采左右两侧，避免采到同一列的文字
+				int ln = Math.max(0, box.left - 3);
+				int rn = Math.min(img.getWidth() - 1, box.right + 3);
+				for (int y = Math.max(0, box.top); y <= bottom && n < 64; y += stepY) {
+					rs[n] = (img.getPixel(ln, y) >> 16) & 0xFF;
+					gs[n] = (img.getPixel(ln, y) >> 8) & 0xFF;
+					bs[n] = img.getPixel(ln, y) & 0xFF;
+					n++;
+					if (n < 64) {
+						rs[n] = (img.getPixel(rn, y) >> 16) & 0xFF;
+						gs[n] = (img.getPixel(rn, y) >> 8) & 0xFF;
+						bs[n] = img.getPixel(rn, y) & 0xFF;
+						n++;
+					}
+				}
+				if (n > 1) {
+					java.util.Arrays.sort(rs, 0, n);
+					java.util.Arrays.sort(gs, 0, n);
+					java.util.Arrays.sort(bs, 0, n);
+					int m = n / 2;
+					return 0xFF000000 | (rs[m] << 16) | (gs[m] << 8) | bs[m];
+				}
+			}
 			for (int x = left; x <= right && n < 64; x += stepX) {
 				rs[n] = (img.getPixel(x, top) >> 16) & 0xFF;
 				gs[n] = (img.getPixel(x, top) >> 8) & 0xFF;
@@ -415,9 +440,10 @@ public class TranslateHelper {
 					Math.max(0, box.left - padL), Math.max(0, box.top - padV),
 					Math.min(out.getWidth(), box.right + padR),
 					Math.min(out.getHeight(), box.bottom + padV));
-			bg.setColor(sampleBackground(out, box));
+			int bgColor = sampleBackground(out, box);
+			bg.setColor(bgColor);
 			canvas.drawRect(cover, bg);
-			tp.setColor(luminance(sampleBackground(out, box)) > 140 ? Color.BLACK : Color.WHITE);
+			tp.setColor(luminance(bgColor) > 140 ? Color.BLACK : Color.WHITE);
 			tp.setTextSize(Math.max(14f, box.height() * 0.68f));
 			drawWrapped(canvas, zh.trim(), cover, tp);
 		}
