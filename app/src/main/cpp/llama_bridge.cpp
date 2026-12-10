@@ -49,8 +49,16 @@ Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, ji
     const char *p = env->GetStringUTFChars(path, nullptr);
     llama_log_set(log_cb, nullptr);
     // load_all 只扫系统路径，Android 的后端库在 APK 的 lib 目录，必须显式 load
-    if (libDir != nullptr) {
+    bridge_log("loadModel begin");
+    if (libDir == nullptr) {
+        bridge_log("nativeLibraryDir is NULL");
+    } else {
         const char *dir = env->GetStringUTFChars(libDir, nullptr);
+        {
+            char m[600];
+            snprintf(m, sizeof m, "nativeLibraryDir = %s", dir);
+            bridge_log(m);
+        }
         const char *names[] = {
             "libggml-cpu-android_armv9.2_2.so", "libggml-cpu-android_armv9.2_1.so",
             "libggml-cpu-android_armv9.0_1.so", "libggml-cpu-android_armv8.6_1.so",
@@ -68,6 +76,7 @@ Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, ji
         }
         env->ReleaseStringUTFChars(libDir, dir);
     }
+    bridge_log("backend setup done");
     llama_backend_init();
     {
         size_t n = ggml_backend_dev_count();
