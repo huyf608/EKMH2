@@ -259,7 +259,16 @@ public class PaddleOcr {
 				Bitmap cand = deg == 0 ? sub : rotate(sub, deg);
 				try {
 					RecResult r = recWithScore(cand);
-					if (best == null || r.score > best.score) best = r;
+					float score = r.score;
+					// 以标点开头的多半是读反了，降权
+					if (!r.text.isEmpty()) {
+						char c0 = r.text.charAt(0);
+						if (c0 == '。' || c0 == '、' || c0 == '！' || c0 == '？'
+								|| c0 == '」' || c0 == '「') {
+							score *= 0.4f;
+						}
+					}
+					if (best == null || score > best.score) best = new RecResult(r.text, score);
 				} catch (Throwable ignored) { }
 			}
 			if (best == null) return null;
