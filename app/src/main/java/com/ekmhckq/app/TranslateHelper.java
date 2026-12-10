@@ -161,9 +161,21 @@ public class TranslateHelper {
 		}
 
 		List<Text.TextBlock> blocks = recognize(latin, work);
-		if (blocks.size() < 2 && ja != null) {
+		int rot = 0;
+		if (ja != null) {
 			List<Text.TextBlock> jaBlocks = recognize(ja, work);
-			if (jaBlocks.size() > blocks.size()) blocks = jaBlocks;
+			if (countLines(jaBlocks) > countLines(blocks)) blocks = jaBlocks;
+		}
+		// 竖排日文：横着认不出来，转 90°/270° 再试，取行数最多的
+		if (ja != null && countLines(blocks) < 3) {
+			for (int deg : new int[]{90, 270}) {
+				Bitmap rb = rotate(work, deg);
+				List<Text.TextBlock> b2 = recognize(ja, rb);
+				if (countLines(b2) > countLines(blocks)) {
+					blocks = b2;
+					rot = deg;
+				}
+			}
 		}
 
 		Bitmap out = work.copy(Bitmap.Config.ARGB_8888, true);
@@ -180,7 +192,9 @@ public class TranslateHelper {
 				int lang = detectLang(raw);
 				if (lang == 0) continue;
 				Rect box = line.getBoundingBox();
-				if (box == null || box.height() < 6 || box.width() < 10) continue;
+				if (box == null) continue;
+				if (rot != 0) box = unrotate(box, rot, out.getWidth(), out.getHeight());
+				if (box.height() < 6 || box.width() < 10) continue;
 
 				statLines++;
 				String zh = translate(lang == 2 ? jaZh : enZh, raw);
@@ -208,6 +222,33 @@ public class TranslateHelper {
 			return back;
 		}
 		return out;
+	}
+
+	private static int countLines(List<Text.TextBlock> blocks) {
+		int n = 0;
+		for (Text.TextBlock b : blocks) n += b.getLines().size();
+		return n;
+	}
+
+	private static Bitmap rotate(Bitmap src, int deg) {
+		try {
+			android.graphics.Matrix m = new android.graphics.Matrix();
+			m.postRotate(deg);
+			return Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
+		} catch (Throwable t) {
+			return src;
+		}
+	}
+
+	/** 旋转图坐标 → 原图坐标 */
+	private static Rect unrotate(Rect r, int deg, int w, int h) {
+		if (deg == 90) {
+			return new Rect(r.top, h - 1 - r.right, r.bottom, h - 1 - r.left);
+		}
+		if (deg == 270) {
+			return new Rect(w - 1 - r.bottom, r.left, w - 1 - r.top, r.right);
+		}
+		return r;
 	}
 
 	private static void drawWrapped(Canvas c, String text, Rect box, Paint p) {
