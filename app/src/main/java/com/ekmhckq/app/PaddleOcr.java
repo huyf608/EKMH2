@@ -12,15 +12,18 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
-/** PaddleOCR：DBNet 检测 + 日文 CTC 识别（不依赖 GMS） */
+/** PaddleOCR：DBNet 检测 + 日文 CTC 识别（按列聚合竖排文字） */
 public class PaddleOcr {
 
 	public static class Line {
 		public final String text;
 		public final Rect box;
-		Line(String t, Rect b) { text = t; box = b; }
+		public final boolean vertical;
+		Line(String t, Rect b, boolean v) { text = t; box = b; vertical = v; }
 	}
 
 	private static OrtEnvironment env;
@@ -34,20 +37,19 @@ public class PaddleOcr {
 			env = OrtEnvironment.getEnvironment();
 			OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
 			opts.setIntraOpNumThreads(4);
-
 			det = env.createSession(copyAsset(c, "paddleocr/ch_PP-OCRv4_det_infer.onnx"), opts);
 			rec = env.createSession(copyAsset(c, "paddleocr/japan_rec.onnx"), opts);
 
 			dict = new ArrayList<String>();
-			dict.add("");                       // blank
+			dict.add("");
 			BufferedReader br = new BufferedReader(new InputStreamReader(
 					c.getAssets().open("paddleocr/japan_dict.txt"), "UTF-8"));
 			String s;
 			while ((s = br.readLine()) != null) dict.add(s);
-			dict.add(" ");                      // 末尾空格
+			dict.add(" ");
 
 			ready = true;
-			TranslateHelper.log("PaddleOCR 初始化成功，字典 " + dict.size());
+			TranslateHelper.log("PaddleOCR 就绪，字典 " + dict.size());
 			return true;
 		} catch (Throwable t) {
 			TranslateHelper.log("PaddleOCR 初始化失败: " + t);
@@ -68,7 +70,7 @@ public class PaddleOcr {
 		return f.getAbsolutePath();
 	}
 
-	/** 整页识别：返回文本行（含坐标） */
+	/** 整页识别 */
 	public static List<Line> ocr(Bitmap src) {
 		List<Line> out = new ArrayList<Line>();
 		if (!ready || src == null) return out;
@@ -76,22 +78,23 @@ public class PaddleOcr {
 		Bitmap work = src;
 		float scale = 1f;
 		int maxSide = Math.max(src.getWidth(), src.getHeight());
-		if (maxSide > 2000) {
-			scale = 2000f / maxSide;
+		if (maxSide > 1600) {
+			scale = 1600f / maxSide;
 			work = Bitmap.createScaledBitmap(src,
 					(int) (src.getWidth() * scale), (int) (src.getHeight() * scale), true);
 		}
 
-		List<Rect> boxes = detect(work);
-		TranslateHelper.log("paddle det: " + boxes.size() + " 个文本框");
+		List<Rect> blocks = detectBlocks(work);
+		logBoxes("原始连通域", blocks, work.getWidth(), work.getHeight());
 
-		for (Rect b : boxes) {
+		List<Rect> cols = groupColumns(blocks, work.getWidth(), work.getHeight());
+		logBoxes("按列聚合", cols, work.getWidth(), work.getHeight());
+
+		for (Rect b : cols) {
 			try {
-				String t = recognizeBox(work, b);
+				String t = recognize(b, work);
 				if (t != null && !t.trim().isEmpty()) {
-					Rect orig = new Rect((int) (b.left / scale), (int) (b.top / scale),
-							(int) (b.right / scale), (int) (b.bottom / scale));
-					out.add(new Line(t.trim(), orig));
+					out.add(new Line(t.trim(), b, b.height() > b.width() * 1.4f));
 				}
 			} catch (Throwable ignored) { }
 		}
@@ -99,12 +102,21 @@ public class PaddleOcr {
 		return out;
 	}
 
-	/** 检测文本框（简化的连通域） */
-	private static List<Rect> detect(Bitmap img) {
+	private static void logBoxes(String tag, List<Rect> bs, int w, int h) {
+		StringBuilder sb = new StringBuilder(tag + ": " + bs.size() + " 个");
+		for (int i = 0; i < Math.min(6, bs.size()); i++) {
+			Rect r = bs.get(i);
+			sb.append(" [").append(r.left).append(",").append(r.top).append(",")
+					.append(r.width()).append("x").append(r.height()).append("]");
+		}
+		TranslateHelper.log(sb.toString());
+	}
+
+	/** 检测连通域（粗过滤） */
+	private static List<Rect> detectBlocks(Bitmap img) {
 		List<Rect> res = new ArrayList<Rect>();
 		try {
 			int w = img.getWidth(), h = img.getHeight();
-			// 缩放到 32 的倍数
 			int rw = Math.max(32, (w / 32) * 32);
 			int rh = Math.max(32, (h / 32) * 32);
 			Bitmap rb = Bitmap.createScaledBitmap(img, rw, rh, true);
@@ -112,21 +124,16 @@ public class PaddleOcr {
 			float[] data = new float[3 * rw * rh];
 			int[] px = new int[rw * rh];
 			rb.getPixels(px, 0, rw, 0, 0, rw, rh);
+			rb.recycle();
 			for (int i = 0; i < px.length; i++) {
 				int p = px[i];
-				float r = ((p >> 16) & 0xFF) / 255f;
-				float g = ((p >> 8) & 0xFF) / 255f;
-				float b = p & 0xFF;
-				b = (b / 255f);
-				data[i] = (r - 0.5f) / 0.5f;
-				data[rw * rh + i] = (g - 0.5f) / 0.5f;
-				data[2 * rw * rh + i] = (b - 0.5f) / 0.5f;
+				data[i] = (((p >> 16) & 0xFF) / 255f - 0.5f) / 0.5f;
+				data[rw * rh + i] = (((p >> 8) & 0xFF) / 255f - 0.5f) / 0.5f;
+				data[2 * rw * rh + i] = ((p & 0xFF) / 255f - 0.5f) / 0.5f;
 			}
-			rb.recycle();
-
 			long[] shape = {1, 3, rh, rw};
 			OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(data), shape);
-			OrtSession.Result r = det.run(java.util.Collections.singletonMap("x", t));
+			OrtSession.Result r = det.run(Collections.singletonMap("x", t));
 			float[][][][] prob = (float[][][][]) r.get(0).getValue();
 			t.close();
 
@@ -136,14 +143,13 @@ public class PaddleOcr {
 				for (int x = 0; x < pw; x++)
 					mask[y * pw + x] = prob[0][0][y][x] > 0.3f;
 
-			// 连通域
 			boolean[] seen = new boolean[pw * ph];
 			int[] stack = new int[pw * ph];
+			float sx = (float) w / pw, sy = (float) h / ph;
 			for (int i = 0; i < mask.length; i++) {
 				if (!mask[i] || seen[i]) continue;
 				int top = 0, minX = pw, maxX = 0, minY = ph, maxY = 0, cnt = 0;
-				stack[top++] = i;
-				seen[i] = true;
+				stack[top++] = i; seen[i] = true;
 				while (top > 0) {
 					int cur = stack[--top];
 					int cx = cur % pw, cy = cur / pw;
@@ -160,14 +166,10 @@ public class PaddleOcr {
 							if (mask[ni] && !seen[ni]) { seen[ni] = true; stack[top++] = ni; }
 						}
 				}
-				if (cnt < 20) continue;
-				float sx = (float) w / pw, sy = (float) h / ph;
-				// DBNet 正常要 unclip 外扩，这里简化成外扩 25%
-				float padX = (maxX - minX) * 0.25f * sx + 3;
-				float padY = (maxY - minY) * 0.25f * sy + 3;
-				Rect rect = new Rect((int) Math.max(0, minX * sx - padX), (int) Math.max(0, minY * sy - padY),
-						(int) Math.min(w - 1, (maxX + 1) * sx + padX), (int) Math.min(h - 1, (maxY + 1) * sy + padY));
-				if (rect.width() < 8 || rect.height() < 8) continue;
+				if (cnt < 12) continue;
+				Rect rect = new Rect((int) (minX * sx), (int) (minY * sy),
+						(int) ((maxX + 1) * sx), (int) ((maxY + 1) * sy));
+				if (rect.width() < 6 || rect.height() < 6) continue;
 				res.add(rect);
 			}
 			r.close();
@@ -177,29 +179,80 @@ public class PaddleOcr {
 		return res;
 	}
 
-	/** 识别单个框；竖排先转 90° */
-	private static String recognizeBox(Bitmap img, Rect box) throws Exception {
-		Rect clip = new Rect(Math.max(0, box.left), Math.max(0, box.top),
-				Math.min(img.getWidth(), box.right), Math.min(img.getHeight(), box.bottom));
-		if (clip.width() < 4 || clip.height() < 4) return null;
-		Bitmap sub = Bitmap.createBitmap(img, clip.left, clip.top, clip.width(), clip.height());
+	/** 把连通域按列聚合（竖排文字的每一列是一个识别单元） */
+	private static List<Rect> groupColumns(List<Rect> blocks, int w, int h) {
+		List<Rect> out = new ArrayList<Rect>();
+		if (blocks.isEmpty()) return out;
 
-		boolean vertical = clip.height() > clip.width() * 1.4f;
-		if (vertical) {
-			android.graphics.Matrix m = new android.graphics.Matrix();
-			m.postRotate(90);
-			sub = Bitmap.createBitmap(sub, 0, 0, sub.getWidth(), sub.getHeight(), m, true);
+		// 按 left 排序，再按 x 邻近聚成列
+		List<Rect> sorted = new ArrayList<Rect>(blocks);
+		Collections.sort(sorted, new Comparator<Rect>() {
+			@Override public int compare(Rect a, Rect b) { return a.left - b.left; }
+		});
+
+		List<List<Rect>> cols = new ArrayList<List<Rect>>();
+		for (Rect r : sorted) {
+			boolean put = false;
+			for (List<Rect> col : cols) {
+				Rect last = col.get(col.size() - 1);
+				int overlapX = Math.min(last.right, r.right) - Math.max(last.left, r.left);
+				int minW = Math.min(last.width(), r.width());
+				if (overlapX > minW * 0.5f) { col.add(r); put = true; break; }
+			}
+			if (!put) {
+				List<Rect> col = new ArrayList<Rect>();
+				col.add(r);
+				cols.add(col);
+			}
 		}
-		String text = rec(sub);
-		if (vertical && text != null) text = text.replace(" ", "");
-		return text;
+
+		for (List<Rect> col : cols) {
+			int l = Integer.MAX_VALUE, t = Integer.MAX_VALUE, rr = 0, b = 0;
+			for (Rect r : col) {
+				l = Math.min(l, r.left); t = Math.min(t, r.top);
+				rr = Math.max(rr, r.right); b = Math.max(b, r.bottom);
+			}
+			// 外扩一点，让 rec 拿到完整字形
+			int padX = Math.max(2, (rr - l) / 8);
+			int padY = Math.max(2, (b - t) / 20);
+			l = Math.max(0, l - padX); rr = Math.min(w - 1, rr + padX);
+			t = Math.max(0, t - padY); b = Math.min(h - 1, b + padY);
+			Rect box = new Rect(l, t, rr, b);
+			// 过滤整页级的框
+			if (box.width() > w * 0.6f || box.height() > h * 0.6f) {
+				TranslateHelper.log("跳过超大列 " + box);
+				continue;
+			}
+			out.add(box);
+		}
+		return out;
 	}
 
-	/** CTC 识别 */
+	/** 识别一个框（竖排旋转 90°） */
+	private static String recognize(Rect box, Bitmap img) {
+		try {
+			Rect clip = new Rect(Math.max(0, box.left), Math.max(0, box.top),
+					Math.min(img.getWidth(), box.right), Math.min(img.getHeight(), box.bottom));
+			if (clip.width() < 4 || clip.height() < 4) return null;
+			Bitmap sub = Bitmap.createBitmap(img, clip.left, clip.top, clip.width(), clip.height());
+			boolean vertical = clip.height() > clip.width() * 1.4f;
+			if (vertical) {
+				android.graphics.Matrix m = new android.graphics.Matrix();
+				m.postRotate(90);
+				sub = Bitmap.createBitmap(sub, 0, 0, sub.getWidth(), sub.getHeight(), m, true);
+			}
+			String t = rec(sub);
+			return vertical && t != null ? t.replace(" ", "") : t;
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	/** CTC 解码 */
 	private static String rec(Bitmap img) throws Exception {
 		int targetH = 48;
 		int w = Math.max(8, (int) (img.getWidth() * (float) targetH / img.getHeight()));
-		w = Math.min(w, 1000);
+		w = Math.min(w, 1500);
 		Bitmap rb = Bitmap.createScaledBitmap(img, w, targetH, true);
 
 		float[] data = new float[3 * targetH * w];
@@ -214,23 +267,25 @@ public class PaddleOcr {
 		}
 		long[] shape = {1, 3, targetH, w};
 		OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(data), shape);
-		OrtSession.Result r = rec.run(java.util.Collections.singletonMap("x", t));
+		OrtSession.Result r = rec.run(Collections.singletonMap("x", t));
 		float[][][] out = (float[][][]) r.get(0).getValue();
 		t.close();
+		r.close();
 
 		StringBuilder sb = new StringBuilder();
 		int prev = -1;
-		int T = out[0].length;
-		for (int i = 0; i < T; i++) {
+		for (int i = 0; i < out[0].length; i++) {
+			float[] row = out[0][i];
 			int best = 0;
-			float bv = out[0][i][0];
-			for (int k = 1; k < out[0][i].length; k++) {
-				if (out[0][i][k] > bv) { bv = out[0][i][k]; best = k; }
+			float bv = row[0];
+			for (int k = 1; k < row.length; k++) {
+				if (row[k] > bv) { bv = row[k]; best = k; }
 			}
 			if (best != 0 && best != prev && best < dict.size()) sb.append(dict.get(best));
 			prev = best;
 		}
-		r.close();
 		return sb.toString();
 	}
+
+	public static void log(String s) { TranslateHelper.log(s); }
 }
