@@ -252,22 +252,39 @@ public class PaddleOcr {
 			if (clip.width() < 4 || clip.height() < 4) return null;
 			Bitmap sub = Bitmap.createBitmap(img, clip.left, clip.top, clip.width(), clip.height());
 			boolean vertical = clip.height() > clip.width() * 1.4f;
-			if (vertical) {
-				// 日文竖排从上到下 → 逆时针转 90°（270）才是可读的横排；
-				// 顺时针 90° 会把字序读反
-				android.graphics.Matrix m = new android.graphics.Matrix();
-				m.postRotate(270);
-				sub = Bitmap.createBitmap(sub, 0, 0, sub.getWidth(), sub.getHeight(), m, true);
+			// 日文排版方向多样（上下/下上/左右/右左），把候选方向都试一遍取置信度最高
+			RecResult best = null;
+			int[] degs = vertical ? new int[]{270, 90, 0, 180} : new int[]{0, 180, 270, 90};
+			for (int deg : degs) {
+				Bitmap cand = deg == 0 ? sub : rotate(sub, deg);
+				try {
+					RecResult r = recWithScore(cand);
+					if (best == null || r.score > best.score) best = r;
+				} catch (Throwable ignored) { }
 			}
-			String t = rec(sub);
-			return vertical && t != null ? t.replace(" ", "") : t;
+			if (best == null) return null;
+			String t = best.text;
+			if (vertical && t != null) t = t.replace(" ", "");
+			return t;
 		} catch (Throwable t) {
 			return null;
 		}
 	}
 
-	/** CTC 解码 */
-	private static String rec(Bitmap img) throws Exception {
+	static class RecResult {
+		final String text;
+		final float score;
+		RecResult(String t, float s) { text = t; score = s; }
+	}
+
+	private static Bitmap rotate(Bitmap src, int deg) {
+		android.graphics.Matrix m = new android.graphics.Matrix();
+		m.postRotate(deg);
+		return Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
+	}
+
+	/** CTC 解码（返回文本与平均置信度） */
+	private static RecResult recWithScore(Bitmap img) throws Exception {
 		int targetH = 48;
 		int w = Math.max(8, (int) (img.getWidth() * (float) targetH / img.getHeight()));
 		w = Math.min(w, 1500);
@@ -293,6 +310,8 @@ public class PaddleOcr {
 
 		StringBuilder sb = new StringBuilder();
 		int prev = -1;
+		float sum = 0f;
+		int cnt = 0;
 		for (int i = 0; i < out[0].length; i++) {
 			float[] row = out[0][i];
 			int best = 0;
@@ -300,10 +319,16 @@ public class PaddleOcr {
 			for (int k = 1; k < row.length; k++) {
 				if (row[k] > bv) { bv = row[k]; best = k; }
 			}
+			if (best != 0) { sum += bv; cnt++; }
 			if (best != 0 && best != prev && best < dict.size()) sb.append(dict.get(best));
 			prev = best;
 		}
-		return sb.toString();
+		return new RecResult(sb.toString(), cnt == 0 ? 0f : sum / cnt);
+	}
+
+	private static String rec(Bitmap img) throws Exception {
+		RecResult r = recWithScore(img);
+		return r.text;
 	}
 
 	public static void log(String s) { TranslateHelper.log(s); }
