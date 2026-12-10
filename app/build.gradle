@@ -42,6 +42,13 @@ android {
         // vendor 源码里有重复的 META-INF 时才需要，先留空
     }
 
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+            version "3.22.1"
+        }
+    }
+
     lint {
         abortOnError false
         checkReleaseBuilds false
