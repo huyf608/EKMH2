@@ -48,9 +48,11 @@ jobs:
           class Dec(torch.nn.Module):
               def __init__(self, m): super().__init__(); self.m = m
               def forward(self, input_ids, encoder_hidden_states, encoder_attention_mask):
-                  # 用 decoder 的 forward（不带 cache）
+                  # 关键：显式传 decoder attention_mask（全 1），保留 causal mask
+                  dec_mask = torch.ones_like(input_ids)
                   out = self.m.model.decoder(
                       input_ids=input_ids,
+                      attention_mask=dec_mask,
                       encoder_hidden_states=encoder_hidden_states,
                       encoder_attention_mask=encoder_attention_mask,
                       use_cache=False)
