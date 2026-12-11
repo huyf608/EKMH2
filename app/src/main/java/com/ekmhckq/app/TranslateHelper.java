@@ -72,6 +72,10 @@ public class TranslateHelper {
 	private static synchronized void init(Context c) {
 		if (latin != null) return;
 		preloadModels(c);
+		// 尝试 M2M（模型在 Download/DSH-Go/m2m）
+		if (!M2mTranslator.isReady()) {
+			M2mTranslator.init(c);
+		}
 		latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
 		ja = buildJa();
 		enZh = Translation.getClient(new TranslatorOptions.Builder()
@@ -297,7 +301,7 @@ public class TranslateHelper {
 
 				statLines++;
 				long t0 = System.currentTimeMillis();
-				String zh = translate(lang == 2 ? jaZh : enZh, raw);
+				String zh = translate(lang == 2 ? jaZh : enZh, raw, lang == 2);
 				log("  MLKit行(" + (lang == 2 ? "ja" : "en") + ") "
 						+ (System.currentTimeMillis() - t0) + "ms: " + raw + " -> " + zh);
 				if (zh == null || zh.trim().isEmpty()) continue;
@@ -468,7 +472,7 @@ public class TranslateHelper {
 
 			statLines++;
 			long t0 = System.currentTimeMillis();
-			String zh = translate(lang == 2 ? jaZh : enZh, raw);
+			String zh = translate(lang == 2 ? jaZh : enZh, raw, lang == 2);
 			log("  翻译 " + (lang == 2 ? "ja" : "en") + " 耗时 "
 					+ (System.currentTimeMillis() - t0) + "ms: " + raw + " -> " + zh);
 			log("paddle(" + (lang == 2 ? "ja" : "en") + "): " + raw + " -> " + zh);
@@ -544,6 +548,16 @@ public class TranslateHelper {
 	}
 
 	private static String translate(Translator tr, String text) {
+		return translate(tr, text, tr == jaZh);
+	}
+
+	private static String translate(Translator tr, String text, boolean japanese) {
+		// 优先 M2M-100（本地 ONNX，质量好）
+		if (M2mTranslator.isReady()) {
+			String r = M2mTranslator.translate(text, japanese);
+			if (r != null && !r.trim().isEmpty()) return r.trim();
+			log("M2M 返回空，回退 ML Kit: " + text);
+		}
 		if (llamaReady) {
 			try {
 				String prompt = USER_PREFIX + text + USER_SUFFIX;
