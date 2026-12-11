@@ -1,10 +1,8 @@
 name: publish-m2m
-
 on:
   push:
     paths:
       - 'TRIGGER_M2M_PUBLISH'
-  workflow_dispatch:
 
 jobs:
   publish:
@@ -12,22 +10,22 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: 从 HuggingFace 拉取 M2M-100 模型
+      - name: download models
         run: |
           B=https://huggingface.co/Xenova/m2m100_418M/resolve/main
-          for f in onnx/encoder_model_quantized.onnx onnx/decoder_model_merged_quantized.onnx sentencepiece.bpe.model tokenizer.json; do
-            curl -L --retry 5 -o "$(basename $f)" "$B/$f"
-          done
-          ls -lh *.onnx *.model *.json
-
-      - name: 发布到 release（tag: m2m）
+          curl -L --retry 5 -o encoder.onnx "$B/onnx/encoder_model_quantized.onnx"
+          curl -L --retry 5 -o decoder.onnx "$B/onnx/decoder_model_merged_quantized.onnx"
+          curl -L --retry 5 -o sentencepiece.bpe.model "$B/sentencepiece.bpe.model"
+          curl -L --retry 5 -o tokenizer.json "$B/tokenizer.json"
+          ls -lh
+      - name: release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: m2m
-          name: M2M-100 模型
+          name: m2m-models
           files: |
-            encoder_model_quantized.onnx
-            decoder_model_merged_quantized.onnx
+            encoder.onnx
+            decoder.onnx
             sentencepiece.bpe.model
             tokenizer.json
           overwrite_files: true
