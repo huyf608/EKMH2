@@ -199,6 +199,8 @@ public class PaddleOcr {
 				Rect rect = new Rect(Math.max(0, dl), Math.max(0, dt),
 						Math.min(w - 1, dr), Math.min(h - 1, db));
 				if (rect.width() < 5 || rect.height() < 5) continue;
+				TranslateHelper.log("  det框 score=" + String.format("%.2f", score)
+						+ " cnt=" + cnt + " -> " + rect);
 				res.add(rect);
 			}
 			r.close();
@@ -323,6 +325,7 @@ public class PaddleOcr {
 			boolean vertical = clip.height() > clip.width() * 1.4f;
 			// 日文排版方向多样（上下/下上/左右/右左），把候选方向都试一遍取置信度最高
 			RecResult best = null;
+			int bestDeg = 0;
 			int[] degs = vertical ? new int[]{270, 90} : new int[]{0, 180};
 			for (int deg : degs) {
 				Bitmap cand = deg == 0 ? sub : rotate(sub, deg);
@@ -337,10 +340,13 @@ public class PaddleOcr {
 							score *= 0.4f;
 						}
 					}
-					if (best == null || score > best.score) best = new RecResult(r.text, score);
+					if (best == null || score > best.score) { best = new RecResult(r.text, score); bestDeg = deg; }
 				} catch (Throwable ignored) { }
 			}
 			if (best == null) return null;
+			TranslateHelper.log("  rec框 " + clip + " 方向=" + bestDeg
+					+ " 置信度=" + String.format("%.2f", best.score)
+					+ " 文本=" + best.text);
 			String t = best.text;
 			if (vertical && t != null) t = t.replace(" ", "");
 			return t;
