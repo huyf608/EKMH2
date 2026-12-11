@@ -176,8 +176,27 @@ public class PaddleOcr {
 						}
 				}
 				if (cnt < 8) continue;
-				Rect rect = new Rect((int) (minX * sx), (int) (minY * sy),
-						(int) ((maxX + 1) * sx), (int) ((maxY + 1) * sy));
+
+				// ① box_score_fast：框内概率均值，过滤低置信框
+				float sum = 0; int total = 0;
+				for (int yy = minY; yy <= maxY; yy++)
+					for (int xx = minX; xx <= maxX; xx++) {
+						sum += prob[0][0][yy][xx]; total++;
+					}
+				float score = total == 0 ? 0 : sum / total;
+				if (score < 0.45f) continue;
+
+				// ② unclip：按 面积*ratio/周长 向外扩（DBNet 的标准做法）
+				int bw = maxX - minX + 1, bh = maxY - minY + 1;
+				float area = bw * bh;
+				float perim = 2f * (bw + bh);
+				float dist = perim > 0 ? area * 1.5f / perim : 0;
+				int dl = (int) (minX * sx - dist * sx);
+				int dt = (int) (minY * sy - dist * sy);
+				int dr = (int) ((maxX + 1) * sx + dist * sx);
+				int db = (int) ((maxY + 1) * sy + dist * sy);
+				Rect rect = new Rect(Math.max(0, dl), Math.max(0, dt),
+						Math.min(w - 1, dr), Math.min(h - 1, db));
 				if (rect.width() < 5 || rect.height() < 5) continue;
 				res.add(rect);
 			}
