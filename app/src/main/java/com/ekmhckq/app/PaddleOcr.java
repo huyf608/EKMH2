@@ -344,8 +344,9 @@ public class PaddleOcr {
 	/** CTC 解码（返回文本与平均置信度） */
 	private static RecResult recWithScore(Bitmap img) throws Exception {
 		int targetH = 48;
+
 		int w = Math.max(8, (int) (img.getWidth() * (float) targetH / img.getHeight()));
-		w = Math.min(w, 1500);
+		w = Math.min(w, 3200);   // 长横排不压缩，避免字糊
 		Bitmap rb = Bitmap.createScaledBitmap(img, w, targetH, true);
 
 		float[] data = new float[3 * targetH * w];
