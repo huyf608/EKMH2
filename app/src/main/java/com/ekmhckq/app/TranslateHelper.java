@@ -296,8 +296,10 @@ public class TranslateHelper {
 				if (box.height() < 6 || box.width() < 10) continue;
 
 				statLines++;
+				long t0 = System.currentTimeMillis();
 				String zh = translate(lang == 2 ? jaZh : enZh, raw);
-				android.util.Log.d("EKTR", "line(" + (lang == 2 ? "ja" : "en") + "): " + raw + " -> " + zh);
+				log("  MLKit行(" + (lang == 2 ? "ja" : "en") + ") "
+						+ (System.currentTimeMillis() - t0) + "ms: " + raw + " -> " + zh);
 				if (zh == null || zh.trim().isEmpty()) continue;
 				statTranslated++;
 
@@ -465,7 +467,10 @@ public class TranslateHelper {
 			}
 
 			statLines++;
+			long t0 = System.currentTimeMillis();
 			String zh = translate(lang == 2 ? jaZh : enZh, raw);
+			log("  翻译 " + (lang == 2 ? "ja" : "en") + " 耗时 "
+					+ (System.currentTimeMillis() - t0) + "ms: " + raw + " -> " + zh);
 			log("paddle(" + (lang == 2 ? "ja" : "en") + "): " + raw + " -> " + zh);
 			if (zh == null || zh.trim().isEmpty()) continue;
 			statTranslated++;
@@ -481,6 +486,9 @@ public class TranslateHelper {
 			int bgColor = sampleBackground(out, box);
 			bg.setColor(bgColor);
 			canvas.drawRect(cover, bg);
+			log("  绘制 框=" + box + " 覆盖=" + cover
+					+ " 底色=#" + Integer.toHexString(bgColor)
+					+ " 字号=" + String.format("%.1f", tp.getTextSize()));
 			tp.setColor(luminance(bgColor) > 140 ? Color.BLACK : Color.WHITE);
 			boolean vertical = cover.height() > cover.width() * 1.4f;
 			if (vertical) {
