@@ -20,7 +20,7 @@ jobs:
           pip install --quiet "optimum[exporters]==1.24.0" "transformers==4.44.2" onnx onnxruntime onnxscript sentencepiece protobuf
       - name: export
         run: |
-          optimum-cli export onnx --model facebook/m2m100_418M --task text2text-generation m2m_onnx
+          optimum-cli export onnx --model facebook/m2m100_418M --task text2text-generation --no-post-process m2m_onnx
           ls -lh m2m_onnx
       - name: release
         uses: softprops/action-gh-release@v2
