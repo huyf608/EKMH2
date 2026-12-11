@@ -237,6 +237,14 @@ public class TranslateHelper {
 			if (plLines > 0) {
 				return drawPaddleLines(work, pl, w, h, scale);
 			}
+			// Paddle 认不出、又不是英文页 → 保留原图，避免用拉丁识别器乱盖
+			log("Paddle 未识别到文字，跳过本页");
+			if (scale != 1f) {
+				Bitmap back = Bitmap.createScaledBitmap(work, w, h, true);
+				work.recycle();
+				return back;
+			}
+			return work;
 		}
 		int rot = 0;
 		if (!isEnglish && ja != null) {
