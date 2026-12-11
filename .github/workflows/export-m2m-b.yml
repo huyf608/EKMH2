@@ -1,0 +1,31 @@
+name: export-m2m-b
+on:
+  push:
+    paths:
+      - 'TRIGGER_M2M_EXPORT_B'
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: install
+        run: |
+          pip install --quiet "torch==2.1.2" --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "optimum[exporters]==1.24.0" "transformers==4.44.2" onnx onnxruntime sentencepiece protobuf
+      - name: export
+        run: |
+          optimum-cli export onnx --model facebook/m2m100_418M --task text2text-generation --legacy m2m_onnx
+          ls -lh m2m_onnx
+      - name: release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: m2m-b
+          name: m2m-b
+          files: m2m_onnx/*
+          overwrite_files: true
