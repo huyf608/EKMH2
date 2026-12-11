@@ -84,6 +84,27 @@ jobs:
               print(dst, "quantized")
           PY
           ls -lh m2m_onnx
+      - name: upload to modelscope
+        env:
+          MS_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
+        run: |
+          pip install --quiet modelscope
+          python - <<'PY'
+          import os
+          from modelscope.hub.api import HubApi
+          api = HubApi()
+          api.login(os.environ["MS_TOKEN"])
+          repo = "huyoufa12/m2m100-onnx"
+          try:
+              api.create_model(repo, visibility=5)
+          except Exception as e:
+              print("repo exists:", e)
+          for name in os.listdir("m2m_onnx"):
+              path = os.path.join("m2m_onnx", name)
+              if os.path.isfile(path):
+                  api.upload_file(model_id=repo, file_path=path, path_in_repo=name)
+                  print("uploaded", name)
+          PY
       - name: release
         uses: softprops/action-gh-release@v2
         with:
