@@ -1,6 +1,9 @@
 name: publish-m2m
 
 on:
+  push:
+    paths:
+      - 'TRIGGER_M2M_PUBLISH'
   workflow_dispatch:
 
 jobs:
