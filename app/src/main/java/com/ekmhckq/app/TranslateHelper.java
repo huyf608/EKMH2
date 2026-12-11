@@ -143,7 +143,7 @@ public class TranslateHelper {
 			}
 			log("llama 线程数=" + threads + " 后端=" + LlamaBridge.loadedCpu);
 			boolean ok = LlamaBridge.loadModel(gguf.getAbsolutePath(), 2048, threads,
-					ctx == null ? null : ctx.getApplicationInfo().nativeLibraryDir);
+					ctx == null ? null : BackendLibs.ensureOne(ctx));
 			llamaReady = ok;
 			if (ok) {
 				// 预热：先让模型按系统提示词进入翻译状态
