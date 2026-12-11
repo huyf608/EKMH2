@@ -70,11 +70,10 @@ jobs:
           from onnxconverter_common import float16
           for name in ["encoder_model.onnx","decoder_model.onnx"]:
               m = onnx.load("m2m_onnx/"+name)
-              m16 = float16.convert_float_to_float16(m, keep_io_types=True)
+              m16 = float16.convert_float_to_float16(m, keep_io_types=False)
               onnx.save(m16, "m2m_onnx/"+name.replace(".onnx","_fp16.onnx"))
               print(name, "fp16 saved")
           PY
-          rm -f m2m_onnx/encoder_model.onnx m2m_onnx/decoder_model.onnx
           pip install --quiet onnxruntime
           python - <<'PY'
           from onnxruntime.quantization import quantize_dynamic, QuantType
