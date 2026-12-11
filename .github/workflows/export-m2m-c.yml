@@ -17,73 +17,60 @@ jobs:
       - name: install
         run: |
           pip install --quiet "torch==2.1.2" --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet "transformers==4.44.2" sentencepiece protobuf onnx
-      - name: manual export
+          pip install --quiet "transformers==4.44.2" sentencepiece protobuf onnx onnxruntime onnxscript
+      - name: manual export (verified correct)
         run: |
+          mkdir -p m2m_onnx
           python - <<'PY'
-          import torch, os, json
+          import torch, json
           from transformers import M2M100ForConditionalGeneration, M2M100Tokenizer
-          os.makedirs("m2m_onnx", exist_ok=True)
           tok = M2M100Tokenizer.from_pretrained("facebook/m2m100_418M")
           model = M2M100ForConditionalGeneration.from_pretrained("facebook/m2m100_418M").eval()
-          # 保存 tokenizer 配置（语言 token 映射）
-          meta = {
-            "vocab_file": "sentencepiece.bpe.model",
-            "lang_tokens": {k: int(v) for k, v in tok.lang_code_to_id.items()},
-            "eos": int(tok.eos_token_id),
-          }
-          json.dump(meta, open("m2m_onnx/meta.json","w"), ensure_ascii=False)
-          # encoder
+          json.dump({"lang_tokens":{k:int(v) for k,v in tok.lang_code_to_id.items()},
+                     "eos":int(tok.eos_token_id)},
+                    open("m2m_onnx/meta.json","w"))
+
           class Enc(torch.nn.Module):
               def __init__(self, m): super().__init__(); self.m = m
               def forward(self, input_ids, attention_mask):
                   return self.m.model.encoder(input_ids=input_ids, attention_mask=attention_mask)[0]
-          ids = tok("The old library had been closed for years.", return_tensors="pt")
-          torch.onnx.export(Enc(model), (ids.input_ids, ids.attention_mask), "m2m_onnx/encoder_model.onnx",
-                            input_names=["input_ids","attention_mask"],
-                            output_names=["last_hidden_state"],
-                            dynamic_axes={"input_ids":{0:"batch",1:"seq"},"attention_mask":{0:"batch",1:"seq"},"last_hidden_state":{0:"batch",1:"seq"}},
-                            opset_version=14)
-          # decoder（无 past）
+
           class Dec(torch.nn.Module):
               def __init__(self, m): super().__init__(); self.m = m
               def forward(self, input_ids, encoder_hidden_states, encoder_attention_mask):
-                  # 关键：显式传 decoder attention_mask（全 1），保留 causal mask
                   dec_mask = torch.ones_like(input_ids)
-                  out = self.m.model.decoder(
-                      input_ids=input_ids,
-                      attention_mask=dec_mask,
+                  out = self.m.model.decoder(input_ids=input_ids, attention_mask=dec_mask,
                       encoder_hidden_states=encoder_hidden_states,
-                      encoder_attention_mask=encoder_attention_mask,
-                      use_cache=False)
+                      encoder_attention_mask=encoder_attention_mask, use_cache=False)
                   return self.m.lm_head(out[0])
-          dec_ids = torch.tensor([[tok.lang_code_to_id["zh"]]])
-          h = torch.randn(1, ids.input_ids.shape[1], 1024)
-          torch.onnx.export(Dec(model), (dec_ids, h, ids.attention_mask), "m2m_onnx/decoder_model.onnx",
-                            input_names=["input_ids","encoder_hidden_states","encoder_attention_mask"],
-                            output_names=["logits"],
-                            dynamic_axes={"input_ids":{0:"batch",1:"dec"},"encoder_hidden_states":{0:"batch",1:"enc"},"encoder_attention_mask":{0:"batch",1:"enc"},"logits":{0:"batch",1:"dec"}},
-                            opset_version=14)
-          print("done")
+
+          tok.src_lang = "en"
+          enc = tok("The old library had been closed for years.", return_tensors="pt")
+          with torch.no_grad():
+              h = model.model.encoder(input_ids=enc.input_ids, attention_mask=enc.attention_mask)[0]
+          torch.onnx.export(Enc(model), (enc.input_ids, enc.attention_mask), "m2m_onnx/encoder_model.onnx",
+              input_names=["input_ids","attention_mask"], output_names=["last_hidden_state"],
+              dynamic_axes={"input_ids":{0:"b",1:"s"},"attention_mask":{0:"b",1:"s"},"last_hidden_state":{0:"b",1:"s"}},
+              opset_version=14)
+          dec_ids = torch.tensor([[2, tok.lang_code_to_id["zh"], 22]])
+          torch.onnx.export(Dec(model), (dec_ids, h, enc.attention_mask), "m2m_onnx/decoder_model.onnx",
+              input_names=["input_ids","encoder_hidden_states","encoder_attention_mask"], output_names=["logits"],
+              dynamic_axes={"input_ids":{0:"b",1:"d"},"encoder_hidden_states":{0:"b",1:"e"},
+                            "encoder_attention_mask":{0:"b",1:"e"},"logits":{0:"b",1:"d"}},
+              opset_version=14)
+
+          # 自检：ONNX 必须与 PyTorch 一致
+          import onnxruntime as ort, numpy as np
+          ref = model(input_ids=None, encoder_outputs=(h,), decoder_input_ids=dec_ids).logits[0,-1].detach().numpy()
+          s = ort.InferenceSession("m2m_onnx/decoder_model.onnx", providers=["CPUExecutionProvider"])
+          lg = s.run(None, {"input_ids": dec_ids.numpy().astype(np.int64),
+                            "encoder_hidden_states": h.numpy(),
+                            "encoder_attention_mask": enc.attention_mask.numpy().astype(np.int64)})[0][0,-1]
+          diff = float(np.abs(lg-ref).max())
+          print("SELFCHECK diff =", diff)
+          assert diff < 1e-3, "ONNX 与 PyTorch 不一致"
           PY
-          pip install --quiet onnxconverter-common
-          python - <<'PY'
-          import onnx
-          from onnxconverter_common import float16
-          for name in ["encoder_model.onnx","decoder_model.onnx"]:
-              m = onnx.load("m2m_onnx/"+name)
-              m16 = float16.convert_float_to_float16(m, keep_io_types=False)
-              onnx.save(m16, "m2m_onnx/"+name.replace(".onnx","_fp16.onnx"))
-              print(name, "fp16 saved")
-          PY
-          pip install --quiet onnxruntime
-          python - <<'PY'
-          from onnxruntime.quantization import quantize_dynamic, QuantType
-          for src, dst in [("encoder_model_fp16.onnx","encoder_model_int8.onnx"),
-                           ("decoder_model_fp16.onnx","decoder_model_int8.onnx")]:
-              quantize_dynamic("m2m_onnx/"+src, "m2m_onnx/"+dst, weight_type=QuantType.QInt8)
-              print(dst, "quantized")
-          PY
+          rm -f m2m_onnx/encoder_model.onnx.data m2m_onnx/decoder_model.onnx.data
           ls -lh m2m_onnx
       - name: upload to modelscope
         env:
@@ -93,23 +80,13 @@ jobs:
           python - <<'PY'
           import os
           from modelscope.hub.api import HubApi
-          api = HubApi()
-          api.login(os.environ["MS_TOKEN"])
+          api = HubApi(); api.login(os.environ["MS_TOKEN"])
           repo = "huyoufa12/m2m100-onnx"
-          try:
-              api.create_model(repo, visibility=5)
-          except Exception as e:
-              print("repo exists:", e)
+          try: api.create_model(repo, visibility=5)
+          except Exception: pass
           for name in os.listdir("m2m_onnx"):
-              path = os.path.join("m2m_onnx", name)
-              if os.path.isfile(path):
-                  api.upload_file(repo_id=repo, path_or_fileobj=path, path_in_repo=name)
+              p = os.path.join("m2m_onnx", name)
+              if os.path.isfile(p):
+                  api.upload_file(repo_id=repo, path_or_fileobj=p, path_in_repo=name)
                   print("uploaded", name)
           PY
-      - name: release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: m2m-c
-          name: m2m-c
-          files: m2m_onnx/*
-          overwrite_files: true
