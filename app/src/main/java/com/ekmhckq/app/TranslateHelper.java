@@ -463,14 +463,15 @@ public class TranslateHelper {
 			tp.setColor(luminance(bgColor) > 140 ? Color.BLACK : Color.WHITE);
 			boolean vertical = cover.height() > cover.width() * 1.4f;
 			if (vertical) {
-				// 竖排列：字号受框宽限制，逐字向下画，上限 72px
-				float size = Math.min(Math.min(cover.width() * 0.82f,
-						cover.height() / Math.max(1, zh.trim().length()) * 0.92f), 72f);
+				// 竖排列：字号接近原字高（框宽就是字高），逐字向下
+				float size = Math.min(Math.min(box.width() * 0.95f,
+						cover.height() / Math.max(1, zh.trim().length()) * 0.98f), 96f);
 				tp.setTextSize(Math.max(10f, size));
 				drawVertical(canvas, zh.trim(), cover, tp);
 			} else {
-				float size = Math.min(Math.min(box.height() * 0.66f, out.getHeight() / 14f), 72f);
-				tp.setTextSize(Math.max(14f, size));
+				// 横排：字号取框高的 95%（尽量贴近原字高）
+				float size = Math.min(box.height() * 0.95f, 96f);
+				tp.setTextSize(Math.max(12f, size));
 				drawWrapped(canvas, zh.trim(), cover, tp);
 			}
 		}
