@@ -125,8 +125,9 @@ public class PaddleOcr {
 		List<Rect> res = new ArrayList<Rect>();
 		try {
 			int w = img.getWidth(), h = img.getHeight();
-			int rw = Math.max(32, (w / 32) * 32);
-			int rh = Math.max(32, (h / 32) * 32);
+			// 向上取整到 32 的倍数（向下取整会让图缩小、字变形）
+			int rw = Math.max(32, ((w + 31) / 32) * 32);
+			int rh = Math.max(32, ((h + 31) / 32) * 32);
 			Bitmap rb = Bitmap.createScaledBitmap(img, rw, rh, true);
 
 			float[] data = new float[3 * rw * rh];
@@ -322,7 +323,7 @@ public class PaddleOcr {
 			boolean vertical = clip.height() > clip.width() * 1.4f;
 			// 日文排版方向多样（上下/下上/左右/右左），把候选方向都试一遍取置信度最高
 			RecResult best = null;
-			int[] degs = vertical ? new int[]{270, 90, 0, 180} : new int[]{0, 180, 270, 90};
+			int[] degs = vertical ? new int[]{270, 90} : new int[]{0, 180};
 			for (int deg : degs) {
 				Bitmap cand = deg == 0 ? sub : rotate(sub, deg);
 				try {
