@@ -102,7 +102,7 @@ jobs:
           for name in os.listdir("m2m_onnx"):
               path = os.path.join("m2m_onnx", name)
               if os.path.isfile(path):
-                  api.upload_file(model_id=repo, file_path=path, path_in_repo=name)
+                  api.upload_file(repo_id=repo, path_or_fileobj=path, path_in_repo=name)
                   print("uploaded", name)
           PY
       - name: release
