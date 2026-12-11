@@ -7,6 +7,8 @@ on:
 jobs:
   diag:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -77,21 +79,12 @@ jobs:
           print("ONNX top3:", np.argsort(lg[0,-1])[-3:][::-1].tolist())
           print("ONNX == Pytorch?", np.abs(lg[0,-1]-ref.numpy()).max())
           PY
-      - name: upload to modelscope
-        env:
-          MS_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
-        run: |
-          pip install --quiet modelscope
-          cp /tmp/enc.onnx /tmp/dec.onnx .
-          python - <<'PY'
-          import os, json, shutil
-          from modelscope.hub.api import HubApi
-          api = HubApi(); api.login(os.environ["MS_TOKEN"])
-          repo = "huyoufa12/m2m100-onnx"
-          try: api.create_model(repo, visibility=5)
-          except Exception: pass
-          api.upload_file(repo_id=repo, path_or_fileobj="enc.onnx", path_in_repo="encoder_model.onnx")
-          print("uploaded encoder")
-          api.upload_file(repo_id=repo, path_or_fileobj="dec.onnx", path_in_repo="decoder_model.onnx")
-          print("uploaded decoder")
-          PY
+      - name: upload to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: m2m-verified
+          name: m2m-verified
+          files: |
+            /tmp/enc.onnx
+            /tmp/dec.onnx
+          overwrite_files: true
