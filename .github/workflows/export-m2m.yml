@@ -17,18 +17,10 @@ jobs:
       - name: install
         run: |
           pip install --quiet "torch==2.3.1" --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet transformers optimum[exporters] onnx onnxruntime sentencepiece protobuf
+          pip install --quiet "optimum[exporters]==1.24.0" "transformers==4.44.2" onnx onnxruntime sentencepiece protobuf
       - name: export
         run: |
-          python - <<'PY'
-          from optimum.exporters.onnx import main_export
-          main_export(
-              model_name_or_path="facebook/m2m100_418M",
-              output="m2m_onnx",
-              task="text2text-generation",
-          )
-          print("exported")
-          PY
+          optimum-cli export onnx --model facebook/m2m100_418M --task text2text-generation m2m_onnx
           ls -lh m2m_onnx
       - name: release
         uses: softprops/action-gh-release@v2
