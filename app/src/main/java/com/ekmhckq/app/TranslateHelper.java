@@ -39,15 +39,26 @@ public class TranslateHelper {
 	public static volatile int statLines = 0;
 	private static java.io.FileWriter debugWriter;
 
+	/** 带时间戳写入调试文件，超过 2MB 自动轮转 */
 	static void log(String msg) {
-		android.util.Log.d("EKTR", msg);
+		String ts = new java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS",
+				java.util.Locale.US).format(new java.util.Date());
+		String line = ts + "  " + msg;
+		android.util.Log.d("EKTR", line);
 		try {
-			if (debugWriter == null) {
-				File dir = new File("/sdcard/Download/DSH-Go");
-				dir.mkdirs();
-				debugWriter = new java.io.FileWriter(new File(dir, "translate_debug.txt"), true);
+			File dir = new File("/sdcard/Download/DSH-Go");
+			dir.mkdirs();
+			File f = new File(dir, "translate_debug.txt");
+			if (f.exists() && f.length() > 2L * 1024 * 1024) {
+				File old = new File(dir, "translate_debug_old.txt");
+				old.delete();
+				f.renameTo(old);
+				debugWriter = null;
 			}
-			debugWriter.write(msg + "\n");
+			if (debugWriter == null) {
+				debugWriter = new java.io.FileWriter(f, true);
+			}
+			debugWriter.write(line + "\n");
 			debugWriter.flush();
 		} catch (Throwable ignored) { }
 	}
@@ -171,6 +182,7 @@ public class TranslateHelper {
 
 	/** 逐张翻译；返回译文文件列表（顺序与入参一致） */
 	public static List<File> translateAll(Context c, List<File> src, File outDir, Progress cb) {
+		log("===== 翻译开始，共 " + src.size() + " 页 =====");
 		init(c);
 		statLines = 0;
 		statTranslated = 0;
@@ -205,6 +217,7 @@ public class TranslateHelper {
 			}
 			if (cb != null) cb.onPage(i, total, f.getName());
 		}
+		log("===== 翻译结束：识别 " + statLines + " 行，译出 " + statTranslated + " 行 =====");
 		return out;
 	}
 
