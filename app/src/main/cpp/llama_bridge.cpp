@@ -50,31 +50,20 @@ Java_com_ekmhckq_app_LlamaBridge_loadModel(JNIEnv *env, jclass, jstring path, ji
     llama_log_set(log_cb, nullptr);
     // load_all 只扫系统路径，Android 的后端库在 APK 的 lib 目录，必须显式 load
     bridge_log("loadModel begin");
-    // libggml 已在 Java 静态块里 System.loadLibrary 加载过，
-    // 这里从全局符号表直接取函数指针（dlopen 完整路径在 Android 上会被拒）
+    // libDir 现在是「已解压到 files/libs/ 的后端库完整路径」
     {
         typedef void *(*load_fn)(const char *);
         load_fn loadf = (load_fn) dlsym(RTLD_DEFAULT, "ggml_backend_load");
-        bridge_log(loadf ? "dlsym(RTLD_DEFAULT, ggml_backend_load) ok"
-                         : "dlsym(RTLD_DEFAULT) FAILED");
+        bridge_log(loadf ? "dlsym ggml_backend_load ok" : "dlsym FAILED");
         if (loadf && libDir != nullptr) {
-            const char *dir = env->GetStringUTFChars(libDir, nullptr);
-            const char *names[] = {
-                "libggml-cpu-android_armv9.2_2.so", "libggml-cpu-android_armv9.2_1.so",
-                "libggml-cpu-android_armv9.0_1.so", "libggml-cpu-android_armv8.6_1.so",
-                "libggml-cpu-android_armv8.2_2.so", "libggml-cpu-android_armv8.2_1.so",
-                "libggml-cpu-android_armv8.0_1.so"
-            };
-            for (int i = 0; i < 7; i++) {
-                char full[512];
-                snprintf(full, sizeof full, "%s/%s", dir, names[i]);
-                void *reg = loadf(full);
-                char msg[600];
-                snprintf(msg, sizeof msg, "load(%s) -> %p", names[i], reg);
-                bridge_log(msg);
-                if (reg != nullptr) break;
-            }
-            env->ReleaseStringUTFChars(libDir, dir);
+            const char *path = env->GetStringUTFChars(libDir, nullptr);
+            char msg[600];
+            snprintf(msg, sizeof msg, "trying backend path: %s", path);
+            bridge_log(msg);
+            void *reg = loadf(path);
+            snprintf(msg, sizeof msg, "load -> %p", reg);
+            bridge_log(msg);
+            env->ReleaseStringUTFChars(libDir, path);
         }
     }
     bridge_log("backend setup done");
