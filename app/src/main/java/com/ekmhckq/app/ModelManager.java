@@ -16,7 +16,8 @@ import java.net.URL;
 /** 翻译模型（GGUF）查找与下载 */
 public class ModelManager {
 
-	public static final String MODEL_NAME = "Hy-MT1.5-1.8B-2bit.gguf";
+	// 现在用 M2M-100（内置 assets/m2m），不再需要 gguf
+	public static final String MODEL_NAME = "m2m";
 	// GitHub Release 对 441MB 文件会 500，改走 HuggingFace 镜像
 	public static final String MODEL_URL =
 			"https://hf-mirror.com/tencent/Hy-MT1.5-1.8B-2bit-GGUF/resolve/main/" + MODEL_NAME;
