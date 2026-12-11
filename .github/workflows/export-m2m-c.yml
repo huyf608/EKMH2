@@ -17,7 +17,7 @@ jobs:
       - name: install
         run: |
           pip install --quiet "torch==2.1.2" --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet "transformers==4.44.2" sentencepiece protobuf onnx onnxruntime onnxscript
+          pip install --quiet "transformers==4.44.2" sentencepiece protobuf onnx onnxruntime onnxscript "numpy<2"
       - name: manual export (verified correct)
         run: |
           mkdir -p m2m_onnx
