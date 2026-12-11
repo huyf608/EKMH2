@@ -75,6 +75,14 @@ jobs:
               print(name, "fp16 saved")
           PY
           rm -f m2m_onnx/encoder_model.onnx m2m_onnx/decoder_model.onnx
+          pip install --quiet onnxruntime
+          python - <<'PY'
+          from onnxruntime.quantization import quantize_dynamic, QuantType
+          for src, dst in [("encoder_model_fp16.onnx","encoder_model_int8.onnx"),
+                           ("decoder_model_fp16.onnx","decoder_model_int8.onnx")]:
+              quantize_dynamic("m2m_onnx/"+src, "m2m_onnx/"+dst, weight_type=QuantType.QInt8)
+              print(dst, "quantized")
+          PY
           ls -lh m2m_onnx
       - name: release
         uses: softprops/action-gh-release@v2
