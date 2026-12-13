@@ -33,10 +33,12 @@
 
     <!-- Material3 风格 -->
     <style name="Theme.MaterialDesign" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:colorPrimary">#3482FF</item>
-        <item name="android:colorPrimaryDark">#2B6FD9</item>
-        <item name="android:colorAccent">#3482FF</item>
-        <item name="android:windowBackground">#F5F6F8</item>
+        <item name="android:colorPrimary">#6750A4</item>
+        <item name="android:colorPrimaryDark">#4F378B</item>
+        <item name="android:colorAccent">#6750A4</item>
+        <item name="android:textColorPrimary">#1A1A1C</item>
+        <item name="android:textColorSecondary">#6E6E78</item>
+        <item name="android:windowBackground">#F7F5FC</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">#0D0D11</item>
