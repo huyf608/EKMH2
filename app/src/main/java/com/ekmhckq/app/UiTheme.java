@@ -47,7 +47,7 @@ public final class UiTheme {
 	public static int accent(Context c) {
 		String st = style(c);
 		if ("miuix".equals(st)) return 0xFF3482FF;
-		if ("material".equals(st)) return 0xFF0061A4;
+		if ("material".equals(st)) return 0xFF6750A4;
 		return 0xFF3DDC84;
 	}
 
