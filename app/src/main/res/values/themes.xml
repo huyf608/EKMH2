@@ -28,14 +28,10 @@
     </style>
 
     <!-- Material3 风格 -->
-    <style name="Theme.MaterialDesign" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">#3482FF</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorPrimaryContainer">#E8F0FF</item>
-        <item name="colorSurface">#FFFFFF</item>
-        <item name="colorOnSurface">#1A1A1A</item>
-        <item name="colorSurfaceVariant">#F2F3F7</item>
-        <item name="colorOutline">#E5E6EB</item>
+    <style name="Theme.MaterialDesign" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#3482FF</item>
+        <item name="android:colorPrimaryDark">#2B6FD9</item>
+        <item name="android:colorAccent">#3482FF</item>
         <item name="android:windowBackground">#F5F6F8</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
