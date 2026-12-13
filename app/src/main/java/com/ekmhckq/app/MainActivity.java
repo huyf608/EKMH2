@@ -176,7 +176,7 @@ public class MainActivity extends Activity {
 					getSharedPreferences("ekmhckq", 0).edit()
 							.putBoolean("translate_enabled", v).apply();
 					Toast.makeText(MainActivity.this,
-							v ? "已开启：阅读页底部会出现「翻译」" : "已关闭屏幕翻译",
+							v ? "已开启：阅读页底部会出现「翻译」" : "已关闭图片翻译",
 							Toast.LENGTH_SHORT).show();
 				}
 			});
