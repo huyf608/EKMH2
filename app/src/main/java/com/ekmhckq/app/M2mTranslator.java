@@ -117,6 +117,21 @@ public class M2mTranslator {
 			File enc = new File(dir, "encoder_model_fp16.onnx");
 			File dec = new File(dir, "decoder_model_fp16.onnx");
 			File sp = new File(dir, "sentencepiece.bpe.model");
+			if (!sp.exists()) {
+				// 内置分词模型：从 assets 解压到模型目录
+				try {
+					java.io.InputStream in = c.getAssets().open("sentencepiece.bpe.model");
+					java.io.FileOutputStream out = new java.io.FileOutputStream(sp);
+					byte[] buf = new byte[1 << 16];
+					int n;
+					while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+					out.close();
+					in.close();
+					TranslateHelper.log("spm 已从 assets 解压");
+				} catch (Throwable t) {
+					TranslateHelper.log("spm 解压失败: " + t);
+				}
+			}
 			if (!enc.exists() || !dec.exists() || !sp.exists()) {
 				lastError = "模型文件缺失";
 				TranslateHelper.log("M2M 初始化失败: " + lastError);
