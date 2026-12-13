@@ -105,6 +105,10 @@ public class MainActivity extends Activity {
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		// UI 风格：默认 / Miuix
+		if ("miuix".equals(getSharedPreferences("ekmhckq", 0).getString("ui_style", "default"))) {
+			setTheme(R.style.Theme_Miuix);
+		}
 		super.onCreate(savedInstanceState);
 		setContentView(R.layout.activity_main);
 
@@ -146,6 +150,17 @@ public class MainActivity extends Activity {
 				startActivity(new Intent(MainActivity.this, NoticeActivity.class));
 			}
 		});
+
+		// UI 风格入口：长按设置图标
+		if (icSettings != null) {
+			icSettings.setOnLongClickListener(new android.view.View.OnLongClickListener() {
+				@Override
+				public boolean onLongClick(android.view.View v) {
+					showUiStyleDialog();
+					return true;
+				}
+			});
+		}
 
 		swTranslate = (android.widget.Switch) findViewById(R.id.sw_translate);
 		if (swTranslate != null) {
