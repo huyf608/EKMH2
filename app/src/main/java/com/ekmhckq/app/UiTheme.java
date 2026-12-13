@@ -43,6 +43,14 @@ public final class UiTheme {
 		return Math.max(3, Math.min(max, v));
 	}
 
+	/** 强调色：随 UI 风格 */
+	public static int accent(Context c) {
+		String st = style(c);
+		if ("miuix".equals(st)) return 0xFF3482FF;
+		if ("material".equals(st)) return 0xFF0061A4;
+		return 0xFF3DDC84;
+	}
+
 	public static int bg(Context c) {
 		return dark(c) ? 0xFF0D0D11 : 0xFFF5F6F8;
 	}
