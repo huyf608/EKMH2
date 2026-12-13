@@ -106,8 +106,11 @@ public class MainActivity extends Activity {
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		// UI 风格：默认 / Miuix
-		if ("miuix".equals(getSharedPreferences("ekmhckq", 0).getString("ui_style", "default"))) {
+		String uiStyle = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
+		if ("miuix".equals(uiStyle)) {
 			setTheme(R.style.Theme_Miuix);
+		} else if ("material".equals(uiStyle)) {
+			setTheme(R.style.Theme_MaterialDesign);
 		}
 		super.onCreate(savedInstanceState);
 		setContentView(R.layout.activity_main);
@@ -328,6 +331,26 @@ public class MainActivity extends Activity {
 		loadImages();
 		checkUpdateSilently();
 		applyTheme();
+	}
+
+	/** UI 风格选择：默认 / Miuix / Material */
+	private void showUiStyleDialog() {
+		final String cur = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
+		final String[] names = {"默认", "Miuix 风格（MIUI 蓝）", "Material 风格"};
+		int checked = "miuix".equals(cur) ? 1 : ("material".equals(cur) ? 2 : 0);
+		new AlertDialog.Builder(this)
+				.setTitle("UI 风格")
+				.setSingleChoiceItems(names, checked, new android.content.DialogInterface.OnClickListener() {
+					@Override
+					public void onClick(android.content.DialogInterface d, int which) {
+						getSharedPreferences("ekmhckq", 0).edit()
+								.putString("ui_style", which == 1 ? "miuix" : (which == 2 ? "material" : "default")).apply();
+						d.dismiss();
+						recreate();
+					}
+				})
+				.setNegativeButton("取消", null)
+				.show();
 	}
 
 	private void selectTab(int which) {
