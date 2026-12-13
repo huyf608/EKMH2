@@ -18,10 +18,10 @@ import ai.onnxruntime.OrtSession;
 /** M2M-100 翻译（ONNX）：sentencepiece 分词 + encoder + decoder 贪心解码 */
 public class M2mTranslator {
 
-	private static final int EOS = 2;
-	private static final int LANG_EN = 128022;
-	private static final int LANG_JA = 128046;
-	private static final int LANG_ZH = 128102;
+	private static int EOS = 2;
+	private static int LANG_EN = 128022;
+	private static int LANG_JA = 128046;
+	private static int LANG_ZH = 128102;
 
 	private static OrtEnvironment env;
 	private static OrtSession encoder, decoder;
@@ -29,6 +29,30 @@ public class M2mTranslator {
 	private static SentencePieceAlgorithm algo;
 	private static boolean ready = false;
 	private static String lastError = "";
+
+	/** 从 meta.json 读语言 token（自己导出的模型带这个文件） */
+	private static void loadMeta(File dir) {
+		File f = new File(dir, "meta.json");
+		if (!f.exists()) return;
+		try {
+			StringBuilder sb = new StringBuilder();
+			java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(f));
+			String line;
+			while ((line = br.readLine()) != null) sb.append(line);
+			br.close();
+			org.json.JSONObject o = new org.json.JSONObject(sb.toString());
+			EOS = o.optInt("eos", EOS);
+			org.json.JSONObject lang = o.optJSONObject("lang_tokens");
+			if (lang != null) {
+				LANG_EN = lang.optInt("en", LANG_EN);
+				LANG_JA = lang.optInt("ja", LANG_JA);
+				LANG_ZH = lang.optInt("zh", LANG_ZH);
+			}
+			TranslateHelper.log("M2M meta: en=" + LANG_EN + " ja=" + LANG_JA + " zh=" + LANG_ZH + " eos=" + EOS);
+		} catch (Throwable t) {
+			TranslateHelper.log("M2M meta 读取失败: " + t);
+		}
+	}
 
 	public static boolean isReady() { return ready; }
 	public static String lastError() { return lastError; }
@@ -38,8 +62,8 @@ public class M2mTranslator {
 		try {
 			File dir = M2mModels.dir();
 			if (dir == null) { lastError = "模型目录不存在"; return false; }
-			File enc = new File(dir, "encoder_model_quantized.onnx");
-			File dec = new File(dir, "decoder_model_quantized.onnx");
+			File enc = new File(dir, "encoder_model_fp16.onnx");
+			File dec = new File(dir, "decoder_model_fp16.onnx");
 			File sp = new File(dir, "sentencepiece.bpe.model");
 			if (!enc.exists() || !dec.exists() || !sp.exists()) {
 				lastError = "模型文件缺失";
@@ -53,8 +77,9 @@ public class M2mTranslator {
 			decoder = env.createSession(dec.getAbsolutePath(), opts);
 			spm = Model.parseFrom(Paths.get(sp.getAbsolutePath()));
 			algo = new SentencePieceAlgorithm(true, Scoring.HIGHEST_SCORE);
+			loadMeta(dir);
 			ready = true;
-			TranslateHelper.log("M2M 初始化成功（词表 " + spm.getPieceSize() + "）");
+			TranslateHelper.log("M2M 初始化成功");
 			return true;
 		} catch (Throwable t) {
 			lastError = String.valueOf(t);
