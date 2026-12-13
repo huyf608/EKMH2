@@ -10,6 +10,8 @@
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:colorAccent">#3DDC84</item>
+        <item name="android:textColorPrimary">#F2F2F5</item>
+        <item name="android:textColorSecondary">#8A8A96</item>
     </style>
 
     <!-- Miuix 风格：MIUI 蓝 + 大圆角 + 白卡片 -->
@@ -25,6 +27,8 @@
         <item name="android:colorPrimary">#3482FF</item>
         <item name="android:colorPrimaryDark">#2B6FD9</item>
         <item name="android:colorControlHighlight">#1A3482FF</item>
+        <item name="android:textColorPrimary">#1A1A1C</item>
+        <item name="android:textColorSecondary">#6E6E78</item>
     </style>
 
     <!-- Material3 风格 -->
