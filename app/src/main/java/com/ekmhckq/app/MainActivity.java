@@ -370,6 +370,22 @@ public class MainActivity extends Activity {
 				.show();
 	}
 
+	/** 设置页所有行背景随主题 */
+	private void applySettingsTheme() {
+		try {
+			ViewGroup ps = (ViewGroup) findViewById(R.id.page_settings);
+			if (ps == null) return;
+			for (int i = 0; i < ps.getChildCount(); i++) {
+				View ch = ps.getChildAt(i);
+				if (ch instanceof android.widget.LinearLayout) {
+					ch.setBackground(UiTheme.card(this));
+				}
+			}
+		} catch (Throwable t) {
+			TranslateHelper.log("applySettingsTheme: " + t);
+		}
+	}
+
 	private void selectTab(int which) {
 		currentTab = which;
 		pageImported.setVisibility(which == 0 ? View.VISIBLE : View.GONE);
@@ -391,7 +407,7 @@ public class MainActivity extends Activity {
 		if (which == 0) setHeader("已导入", archives.size() + " 个");
 		if (which == 1) setHeader("册", BookStore.load(this).size() + " 本");
 		if (which == 2) setHeader("导入", "");
-		if (which == 3) setHeader("设置", "");
+		if (which == 3) { setHeader("设置", ""); applySettingsTheme(); }
 
 		tint(which);
 	}
