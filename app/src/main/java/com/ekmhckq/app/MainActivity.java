@@ -155,26 +155,19 @@ public class MainActivity extends Activity {
 		});
 
 		// UI 风格行：点击弹选择
-		View rowUi = findViewById(R.id.row_ui_style);
-		final TextView tvUi = (TextView) findViewById(R.id.tv_ui_style_value);
-		if (rowUi != null) {
-			updateUiStyleLabel(tvUi);
-			rowUi.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) {
-					showUiStyleDialog(tvUi);
-				}
-			});
-		}
-
-		// UI 风格入口：长按设置图标
-		if (icSettings != null) {
-			icSettings.setOnLongClickListener(new android.view.View.OnLongClickListener() {
-				@Override
-				public boolean onLongClick(android.view.View v) {
-					showUiStyleDialog(null);
-					return true;
-				}
-			});
+		try {
+			View rowUi = findViewById(R.id.row_ui_style);
+			final TextView tvUi = (TextView) findViewById(R.id.tv_ui_style_value);
+			if (rowUi != null) {
+				updateUiStyleLabel(tvUi);
+				rowUi.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						showUiStyleDialog(tvUi);
+					}
+				});
+			}
+		} catch (Throwable t) {
+			TranslateHelper.log("UI 风格行绑定异常: " + t);
 		}
 
 		swTranslate = (android.widget.Switch) findViewById(R.id.sw_translate);
@@ -383,8 +376,14 @@ public class MainActivity extends Activity {
 
 		if (which == 1) loadBooks();
 		if (which == 3) {
-			tvThreadsValue.setText(UiTheme.fastMode(this)
-					? UiTheme.fastThreads(this) + " ›" : "2（固定）");
+			try {
+				if (tvThreadsValue != null) {
+					tvThreadsValue.setText(UiTheme.fastMode(this)
+							? UiTheme.fastThreads(this) + " ›" : "2（固定）");
+				}
+			} catch (Throwable t) {
+				TranslateHelper.log("selectTab(3) 异常: " + t);
+			}
 		}
 		if (which == 0) setHeader("已导入", archives.size() + " 个");
 		if (which == 1) setHeader("册", BookStore.load(this).size() + " 本");
