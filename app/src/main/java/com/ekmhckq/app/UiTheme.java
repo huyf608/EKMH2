@@ -9,7 +9,19 @@ public final class UiTheme {
 	private UiTheme() {
 	}
 
+	/** 当前 UI 风格：default / miuix / material */
+	public static String style(Context c) {
+		return c.getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
+	}
+
+	/** Miuix / Material 风格强制浅色；默认跟随深色开关 */
 	public static boolean dark(Context c) {
+		String st = style(c);
+		if ("miuix".equals(st) || "material".equals(st)) return false;
+		return darkRaw(c);
+	}
+
+	private static boolean darkRaw(Context c) {
 		return c.getSharedPreferences("ekmhckq", 0).getBoolean("dark_ui", false);
 	}
 
