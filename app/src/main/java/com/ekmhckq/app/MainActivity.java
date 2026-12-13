@@ -429,7 +429,7 @@ public class MainActivity extends Activity {
 		String cur = getSharedPreferences("ekmhckq", 0).getString("theme_color", "auto");
 		int idx = 0;
 		for (int i = 0; i < keys.length; i++) if (keys[i].equals(cur)) idx = i;
-		new AlertDialog.Builder(this)
+		final android.app.AlertDialog dlg = new AlertDialog.Builder(this)
 				.setTitle("主题色")
 				.setSingleChoiceItems(names, idx, new android.content.DialogInterface.OnClickListener() {
 					@Override
