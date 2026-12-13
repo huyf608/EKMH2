@@ -159,6 +159,9 @@ public class MainActivity extends Activity {
 			View rowUi = findViewById(R.id.row_ui_style);
 			final TextView tvUi = (TextView) findViewById(R.id.tv_ui_style_value);
 			if (rowUi != null) {
+				rowUi.setBackground(UiTheme.card(this));
+				View tvTitle = findViewById(R.id.tv_ui_style_title);
+				if (tvTitle instanceof TextView) ((TextView) tvTitle).setTextColor(UiTheme.text(this));
 				updateUiStyleLabel(tvUi);
 				rowUi.setOnClickListener(new View.OnClickListener() {
 					@Override public void onClick(View v) {
