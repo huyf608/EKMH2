@@ -94,7 +94,12 @@ public class ReaderActivity extends Activity {
 	protected void onCreate(Bundle savedInstanceState) {
 		// UI 风格：默认 / Miuix
 		String uiStyle = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
-		if ("miuix".equals(uiStyle)) {
+		int themeMode = getSharedPreferences("ekmhckq", 0).getInt("theme_mode", 0);
+		if (themeMode == 1) {
+			setTheme(R.style.Theme_Miuix);            // 强制浅色
+		} else if (themeMode == 2) {
+			setTheme(R.style.Theme_MyApplication);    // 强制深色
+		} else if ("miuix".equals(uiStyle)) {
 			setTheme(R.style.Theme_Miuix);
 		} else if ("material".equals(uiStyle)) {
 			setTheme(R.style.Theme_MaterialDesign);
