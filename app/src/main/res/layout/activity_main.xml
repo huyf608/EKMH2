@@ -291,7 +291,7 @@
                         android:id="@+id/tv_translate"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="屏幕翻译（实验性）"
+                        android:text="图片翻译"
                         android:textColor="#F2F2F5"
                         android:textSize="15sp" />
 
@@ -300,7 +300,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:text="识别屏幕上的英/日文字并叠中文，需配合 EKLxbzfy 使用；开启后阅读页底部会出现「翻译」"
+                        android:text=""
+                        android:visibility="gone"
                         android:textColor="#8A8A96"
                         android:textSize="11sp" />
                 </LinearLayout>
