@@ -154,12 +154,24 @@ public class MainActivity extends Activity {
 			}
 		});
 
+		// UI 风格行：点击弹选择
+		View rowUi = findViewById(R.id.row_ui_style);
+		final TextView tvUi = (TextView) findViewById(R.id.tv_ui_style_value);
+		if (rowUi != null) {
+			updateUiStyleLabel(tvUi);
+			rowUi.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					showUiStyleDialog(tvUi);
+				}
+			});
+		}
+
 		// UI 风格入口：长按设置图标
 		if (icSettings != null) {
 			icSettings.setOnLongClickListener(new android.view.View.OnLongClickListener() {
 				@Override
 				public boolean onLongClick(android.view.View v) {
-					showUiStyleDialog();
+					showUiStyleDialog(null);
 					return true;
 				}
 			});
@@ -334,7 +346,15 @@ public class MainActivity extends Activity {
 	}
 
 	/** UI 风格选择：默认 / Miuix / Material */
-	private void showUiStyleDialog() {
+	private void updateUiStyleLabel(TextView tv) {
+		if (tv == null) return;
+		String cur = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
+		if ("miuix".equals(cur)) tv.setText("Miuix ›");
+		else if ("material".equals(cur)) tv.setText("Material ›");
+		else tv.setText("默认 ›");
+	}
+
+	private void showUiStyleDialog(final TextView labelTv) {
 		final String cur = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
 		final String[] names = {"默认", "Miuix 风格（MIUI 蓝）", "Material 风格"};
 		int checked = "miuix".equals(cur) ? 1 : ("material".equals(cur) ? 2 : 0);
@@ -346,6 +366,7 @@ public class MainActivity extends Activity {
 						getSharedPreferences("ekmhckq", 0).edit()
 								.putString("ui_style", which == 1 ? "miuix" : (which == 2 ? "material" : "default")).apply();
 						d.dismiss();
+						updateUiStyleLabel(labelTv);
 						recreate();
 					}
 				})
