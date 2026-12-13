@@ -161,8 +161,8 @@ public class MainActivity extends Activity {
 
 		// 主题设置行：点击弹选择（主题模式 + 主题色）
 		try {
-			View rowTheme = findViewById(R.id.row_theme);
-			final TextView tvTheme = (TextView) findViewById(R.id.tv_theme_value);
+			View rowTheme = findViewById(R.id.row_theme_settings);
+			final TextView tvTheme = (TextView) findViewById(R.id.tv_theme_settings_value);
 			if (rowTheme != null) {
 				rowTheme.setBackground(UiTheme.card(this));
 				updateThemeLabel(tvTheme);
@@ -1485,7 +1485,7 @@ public class MainActivity extends Activity {
 		tvTheme.setTextColor(cText);
 		tvQr.setTextColor(cText);
 		tvQrMore.setTextColor(cSub);
-		findViewById(R.id.row_theme).setBackground(cardBg());
+		findViewById(R.id.row_theme_settings).setBackground(cardBg());
 		findViewById(R.id.row_qr).setBackground(cardBg());
 
 		((Button) findViewById(R.id.btn_new_book)).setTextColor(UiTheme.buttonText(this));
