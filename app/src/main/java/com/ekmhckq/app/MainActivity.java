@@ -362,6 +362,26 @@ public class MainActivity extends Activity {
 	}
 
 	/** UI 风格选择：默认 / Miuix / Material */
+	/** 统一对话框配色（标题/内容/按钮随主题） */
+	private void applyDialogTheme(android.app.AlertDialog d) {
+		try {
+			android.view.Window w = d.getWindow();
+			if (w != null) w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(UiTheme.card0(this)));
+			int text = UiTheme.text(this);
+			int sub = UiTheme.sub(this);
+			TextView t = (TextView) d.findViewById(android.R.id.title);
+			if (t != null) t.setTextColor(text);
+			TextView m = (TextView) d.findViewById(android.R.id.message);
+			if (m != null) m.setTextColor(sub);
+			android.widget.Button bp = d.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+			if (bp != null) bp.setTextColor(UiTheme.accent(this));
+			android.widget.Button bn = d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+			if (bn != null) bn.setTextColor(sub);
+		} catch (Throwable ex) {
+			TranslateHelper.log("applyDialogTheme: " + ex);
+		}
+	}
+
 	private void updateThemeLabel(TextView tv) {
 		if (tv == null) return;
 		int mode = UiTheme.themeMode(this);
@@ -380,7 +400,7 @@ public class MainActivity extends Activity {
 	private void showThemeDialog(final TextView labelTv) {
 		final String[] modes = {"跟随系统", "浅色", "深色"};
 		int cur = UiTheme.themeMode(this);
-		new AlertDialog.Builder(this)
+		final android.app.AlertDialog dlg = new AlertDialog.Builder(this)
 				.setTitle("主题模式")
 				.setSingleChoiceItems(modes, cur, new android.content.DialogInterface.OnClickListener() {
 					@Override
@@ -398,7 +418,9 @@ public class MainActivity extends Activity {
 					}
 				})
 				.setNegativeButton("取消", null)
-				.show();
+				.create();
+		applyDialogTheme(dlg);
+		dlg.show();
 	}
 
 	private void showThemeColorDialog(final TextView labelTv) {
@@ -419,7 +441,9 @@ public class MainActivity extends Activity {
 					}
 				})
 				.setNegativeButton("取消", null)
-				.show();
+				.create();
+		applyDialogTheme(dlg);
+		dlg.show();
 	}
 
 	private void updateUiStyleLabel(TextView tv) {
@@ -434,7 +458,7 @@ public class MainActivity extends Activity {
 		final String cur = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
 		final String[] names = {"默认", "Miuix 风格（MIUI 蓝）", "Material 风格"};
 		int checked = "miuix".equals(cur) ? 1 : ("material".equals(cur) ? 2 : 0);
-		new AlertDialog.Builder(this)
+		final android.app.AlertDialog dlg = new AlertDialog.Builder(this)
 				.setTitle("UI 风格")
 				.setSingleChoiceItems(names, checked, new android.content.DialogInterface.OnClickListener() {
 					@Override
@@ -447,19 +471,60 @@ public class MainActivity extends Activity {
 					}
 				})
 				.setNegativeButton("取消", null)
-				.show();
+				.create();
+		applyDialogTheme(dlg);
+		dlg.show();
 	}
 
-	/** 设置页所有行背景随主题 */
+	/** 遍历设置页，把文字色统一成主题色（15sp 标题 / 其余副标题） */
+	private void applyTextColors(ViewGroup root) {
+		int main = UiTheme.text(this);
+		int sub = UiTheme.sub(this);
+		java.util.ArrayDeque<View> q = new java.util.ArrayDeque<View>();
+		q.add(root);
+		while (!q.isEmpty()) {
+			View v = q.poll();
+			if (v instanceof ViewGroup && v != root) {
+				// 只遍历行内部文字
+			}
+			if (v instanceof TextView) {
+				TextView tv = (TextView) v;
+				float sz = tv.getTextSize() / getResources().getDisplayMetrics().scaledDensity;
+				tv.setTextColor(sz >= 14.5f ? main : sub);
+			}
+			if (v instanceof ViewGroup) {
+				ViewGroup g = (ViewGroup) v;
+				for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+			}
+		}
+	}
+
+	/** 设置页：背景/行卡片随主题；界面风格非默认时隐藏「深色界面」并带动画 */
 	private void applySettingsTheme() {
 		try {
 			ViewGroup ps = (ViewGroup) findViewById(R.id.page_settings);
 			if (ps == null) return;
+			ps.setBackgroundColor(UiTheme.bg(this));
 			for (int i = 0; i < ps.getChildCount(); i++) {
 				View ch = ps.getChildAt(i);
 				if (ch instanceof android.widget.LinearLayout) {
 					ch.setBackground(UiTheme.card(this));
 				}
+			}
+			// 文字色统一（标题/值/说明）
+			applyTextColors(ps);
+			// 界面风格非默认 → 深色开关由风格决定，隐藏该行（带过渡动画）
+			View rowDark = findViewById(R.id.row_theme);
+			boolean custom = !"default".equals(UiTheme.style(this));
+			if (rowDark != null) {
+				android.animation.LayoutTransition lt = ps.getLayoutTransition();
+				if (lt == null) {
+					lt = new android.animation.LayoutTransition();
+					lt.enableTransitionType(android.animation.LayoutTransition.CHANGING);
+					ps.setLayoutTransition(lt);
+				}
+				int want = custom ? View.GONE : View.VISIBLE;
+				if (rowDark.getVisibility() != want) rowDark.setVisibility(want);
 			}
 		} catch (Throwable t) {
 			TranslateHelper.log("applySettingsTheme: " + t);
