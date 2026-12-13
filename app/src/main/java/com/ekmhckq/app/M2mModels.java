@@ -21,11 +21,13 @@ public class M2mModels {
 			"https://hf-mirror.com/Xenova/m2m100_418M/resolve/main/";
 
 	/** {本地文件名, 远程相对路径} */
+	/** 自己导出的 fp16 模型（GitHub release） */
+	public static final String BASE_RELEASE =
+			"https://gh-proxy.com/https://github.com/huyf608/EKMH2/releases/download/m2m-verified/";
+
 	public static final String[][] FILES = {
-			{"encoder_model_quantized.onnx", "onnx/encoder_model_quantized.onnx"},
-			{"decoder_model_merged_quantized.onnx", "onnx/decoder_model_merged_quantized.onnx"},
-			{"sentencepiece.bpe.model", "sentencepiece.bpe.model"},
-			{"tokenizer.json", "tokenizer.json"},
+			{"encoder_model.onnx", "enc.onnx"},
+			{"decoder_model.onnx", "dec.onnx"},
 	};
 
 	public interface Callback {
@@ -51,7 +53,7 @@ public class M2mModels {
 					File tmp = new File(dir, pair[0] + ".part");
 					HttpURLConnection conn = null;
 					try {
-						conn = (HttpURLConnection) new URL(BASE + pair[1]).openConnection();
+						conn = (HttpURLConnection) new URL(BASE_RELEASE + pair[1]).openConnection();
 						conn.setConnectTimeout(20000);
 						conn.setReadTimeout(60000);
 						conn.setInstanceFollowRedirects(true);
