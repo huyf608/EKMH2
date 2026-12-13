@@ -362,23 +362,41 @@ public class MainActivity extends Activity {
 	}
 
 	/** UI 风格选择：默认 / Miuix / Material */
-	/** 统一对话框配色（标题/内容/按钮随主题） */
-	private void applyDialogTheme(android.app.AlertDialog d) {
+	/** 统一对话框配色：在 show 之后递归给所有文字上色 */
+	private void applyDialogTheme(final android.app.AlertDialog d) {
 		try {
-			android.view.Window w = d.getWindow();
-			if (w != null) w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(UiTheme.card0(this)));
-			int text = UiTheme.text(this);
-			int sub = UiTheme.sub(this);
-			TextView t = (TextView) d.findViewById(android.R.id.title);
-			if (t != null) t.setTextColor(text);
-			TextView m = (TextView) d.findViewById(android.R.id.message);
-			if (m != null) m.setTextColor(sub);
-			android.widget.Button bp = d.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
-			if (bp != null) bp.setTextColor(UiTheme.accent(this));
-			android.widget.Button bn = d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
-			if (bn != null) bn.setTextColor(sub);
+			d.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+				@Override
+				public void onShow(android.content.DialogInterface di) {
+					try {
+						android.view.Window w = d.getWindow();
+						if (w == null) return;
+						w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(UiTheme.card0(MainActivity.this)));
+						int main = UiTheme.text(MainActivity.this);
+						int sub = UiTheme.sub(MainActivity.this);
+						int acc = UiTheme.accent(MainActivity.this);
+						paintText(d.getWindow().getDecorView(), main, sub, acc);
+					} catch (Throwable ex) {
+						TranslateHelper.log("dialog paint: " + ex);
+					}
+				}
+			});
 		} catch (Throwable ex) {
 			TranslateHelper.log("applyDialogTheme: " + ex);
+		}
+	}
+
+	private void paintText(android.view.View v, int main, int sub, int acc) {
+		if (v instanceof TextView) {
+			TextView tv = (TextView) v;
+			float sz = tv.getTextSize() / getResources().getDisplayMetrics().scaledDensity;
+			if (sz >= 14.5f) tv.setTextColor(main);
+			else tv.setTextColor(sub);
+			return;
+		}
+		if (v instanceof android.view.ViewGroup) {
+			android.view.ViewGroup g = (android.view.ViewGroup) v;
+			for (int i = 0; i < g.getChildCount(); i++) paintText(g.getChildAt(i), main, sub, acc);
 		}
 	}
 
