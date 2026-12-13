@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.MyApplication" parent="android:Theme.Material.Light.NoActionBar">
+    <!-- MIUI 风格 Material3 主题：主色 MIUI 蓝，白底圆角卡片 -->
+    <style name="Theme.MyApplication" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#3482FF</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#E8F0FF</item>
+        <item name="colorOnPrimaryContainer">#0B3D91</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#1A1A1A</item>
+        <item name="colorSurfaceVariant">#F2F3F7</item>
+        <item name="colorOutline">#E5E6EB</item>
         <item name="android:windowBackground">#F5F6F8</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
@@ -8,9 +17,9 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-        <item name="android:colorAccent">#3DDC84</item>
+        <item name="android:colorAccent">#3482FF</item>
     </style>
-    <style name="Theme.Video" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Video" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:windowBackground">#000000</item>
         <item name="android:statusBarColor">#000000</item>
         <item name="android:windowLightStatusBar">false</item>
