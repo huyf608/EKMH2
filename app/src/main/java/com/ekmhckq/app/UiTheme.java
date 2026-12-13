@@ -83,6 +83,11 @@ public final class UiTheme {
 		return dark(c) ? 0xFF8A8A96 : 0xFF6E6E78;
 	}
 
+	/** 对话框/面板纯色背景（不透明） */
+	public static int card0(Context c) {
+		return dark(c) ? 0xFF141418 : 0xFFFFFFFF;
+	}
+
 	public static int cardColor(Context c) {
 		return dark(c) ? 0x14FFFFFF : 0xFFFFFFFF;
 	}
