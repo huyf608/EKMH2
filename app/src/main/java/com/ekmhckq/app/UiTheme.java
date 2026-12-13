@@ -9,13 +9,22 @@ public final class UiTheme {
 	private UiTheme() {
 	}
 
+	/** 主题模式：0=跟随系统 1=浅色 2=深色 */
+	public static int themeMode(Context c) {
+		return c.getSharedPreferences("ekmhckq", 0).getInt("theme_mode", 0);
+	}
+
 	/** 当前 UI 风格：default / miuix / material */
 	public static String style(Context c) {
 		return c.getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
 	}
 
-	/** Miuix / Material 风格强制浅色；默认跟随深色开关 */
+	/** 主题模式优先于风格；Miuix/Material 默认浅色但可被 themeMode 覆盖 */
 	public static boolean dark(Context c) {
+		int mode = themeMode(c);
+		if (mode == 1) return false;   // 浅色
+		if (mode == 2) return true;    // 深色
+		// 跟随系统：Miuix/Material 强制浅色，默认跟随 dark_ui
 		String st = style(c);
 		if ("miuix".equals(st) || "material".equals(st)) return false;
 		return darkRaw(c);
@@ -43,8 +52,14 @@ public final class UiTheme {
 		return Math.max(3, Math.min(max, v));
 	}
 
-	/** 强调色：随 UI 风格 */
+	/** 强调色：优先用户选择的主题色，否则按风格 */
 	public static int accent(Context c) {
+		String tc = c.getSharedPreferences("ekmhckq", 0).getString("theme_color", "auto");
+		if ("green".equals(tc)) return 0xFF3DDC84;
+		if ("blue".equals(tc)) return 0xFF3482FF;
+		if ("purple".equals(tc)) return 0xFF6750A4;
+		if ("orange".equals(tc)) return 0xFFFF8A3D;
+		if ("red".equals(tc)) return 0xFFE5484D;
 		String st = style(c);
 		if ("miuix".equals(st)) return 0xFF3482FF;
 		if ("material".equals(st)) return 0xFF6750A4;
