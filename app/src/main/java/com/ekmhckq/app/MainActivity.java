@@ -107,7 +107,12 @@ public class MainActivity extends Activity {
 	protected void onCreate(Bundle savedInstanceState) {
 		// UI 风格：默认 / Miuix
 		String uiStyle = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
-		if ("miuix".equals(uiStyle)) {
+		int themeMode = getSharedPreferences("ekmhckq", 0).getInt("theme_mode", 0);
+		if (themeMode == 1) {
+			setTheme(R.style.Theme_Miuix);            // 强制浅色
+		} else if (themeMode == 2) {
+			setTheme(R.style.Theme_MyApplication);    // 强制深色
+		} else if ("miuix".equals(uiStyle)) {
 			setTheme(R.style.Theme_Miuix);
 		} else if ("material".equals(uiStyle)) {
 			setTheme(R.style.Theme_MaterialDesign);
@@ -153,6 +158,21 @@ public class MainActivity extends Activity {
 				startActivity(new Intent(MainActivity.this, NoticeActivity.class));
 			}
 		});
+
+		// 主题设置行：点击弹选择（主题模式 + 主题色）
+		try {
+			View rowTheme = findViewById(R.id.row_theme);
+			final TextView tvTheme = (TextView) findViewById(R.id.tv_theme_value);
+			if (rowTheme != null) {
+				rowTheme.setBackground(UiTheme.card(this));
+				updateThemeLabel(tvTheme);
+				rowTheme.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) { showThemeDialog(tvTheme); }
+				});
+			}
+		} catch (Throwable t) {
+			TranslateHelper.log("主题设置行绑定异常: " + t);
+		}
 
 		// UI 风格行：点击弹选择
 		try {
@@ -342,6 +362,66 @@ public class MainActivity extends Activity {
 	}
 
 	/** UI 风格选择：默认 / Miuix / Material */
+	private void updateThemeLabel(TextView tv) {
+		if (tv == null) return;
+		int mode = UiTheme.themeMode(this);
+		String tc = getSharedPreferences("ekmhckq", 0).getString("theme_color", "auto");
+		String m = mode == 1 ? "浅色" : (mode == 2 ? "深色" : "自动");
+		String c;
+		if ("green".equals(tc)) c = "绿";
+		else if ("blue".equals(tc)) c = "蓝";
+		else if ("purple".equals(tc)) c = "紫";
+		else if ("orange".equals(tc)) c = "橙";
+		else if ("red".equals(tc)) c = "红";
+		else c = "自动";
+		tv.setText(m + " · " + c + " ›");
+	}
+
+	private void showThemeDialog(final TextView labelTv) {
+		final String[] modes = {"跟随系统", "浅色", "深色"};
+		int cur = UiTheme.themeMode(this);
+		new AlertDialog.Builder(this)
+				.setTitle("主题模式")
+				.setSingleChoiceItems(modes, cur, new android.content.DialogInterface.OnClickListener() {
+					@Override
+					public void onClick(android.content.DialogInterface d, int which) {
+						getSharedPreferences("ekmhckq", 0).edit().putInt("theme_mode", which).apply();
+						d.dismiss();
+						updateThemeLabel(labelTv);
+						recreate();
+					}
+				})
+				.setPositiveButton("主题色", new android.content.DialogInterface.OnClickListener() {
+					@Override
+					public void onClick(android.content.DialogInterface d, int w) {
+						showThemeColorDialog(labelTv);
+					}
+				})
+				.setNegativeButton("取消", null)
+				.show();
+	}
+
+	private void showThemeColorDialog(final TextView labelTv) {
+		final String[] names = {"自动（按风格）", "绿", "蓝", "紫", "橙", "红"};
+		final String[] keys = {"auto", "green", "blue", "purple", "orange", "red"};
+		String cur = getSharedPreferences("ekmhckq", 0).getString("theme_color", "auto");
+		int idx = 0;
+		for (int i = 0; i < keys.length; i++) if (keys[i].equals(cur)) idx = i;
+		new AlertDialog.Builder(this)
+				.setTitle("主题色")
+				.setSingleChoiceItems(names, idx, new android.content.DialogInterface.OnClickListener() {
+					@Override
+					public void onClick(android.content.DialogInterface d, int which) {
+						getSharedPreferences("ekmhckq", 0).edit().putString("theme_color", keys[which]).apply();
+						d.dismiss();
+						updateThemeLabel(labelTv);
+						recreate();
+					}
+				})
+				.setNegativeButton("取消", null)
+				.show();
+	}
+
 	private void updateUiStyleLabel(TextView tv) {
 		if (tv == null) return;
 		String cur = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
