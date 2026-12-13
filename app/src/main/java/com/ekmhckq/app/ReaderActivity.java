@@ -92,6 +92,10 @@ public class ReaderActivity extends Activity {
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		// UI 风格：默认 / Miuix
+		if ("miuix".equals(getSharedPreferences("ekmhckq", 0).getString("ui_style", "default"))) {
+			setTheme(R.style.Theme_Miuix);
+		}
 		super.onCreate(savedInstanceState);
 		setContentView(R.layout.activity_reader);
 
