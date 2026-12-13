@@ -12,6 +12,7 @@
         <item name="android:colorAccent">#3DDC84</item>
         <item name="android:textColorPrimary">#F2F2F5</item>
         <item name="android:textColorSecondary">#8A8A96</item>
+        <item name="android:alertDialogTheme">@style/Dialog.Dark</item>
     </style>
 
     <!-- Miuix 风格：MIUI 蓝 + 大圆角 + 白卡片 -->
@@ -29,6 +30,7 @@
         <item name="android:colorControlHighlight">#1A3482FF</item>
         <item name="android:textColorPrimary">#1A1A1C</item>
         <item name="android:textColorSecondary">#6E6E78</item>
+        <item name="android:alertDialogTheme">@style/Dialog.Light</item>
     </style>
 
     <!-- Material3 风格 -->
