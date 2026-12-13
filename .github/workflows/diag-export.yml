@@ -65,6 +65,19 @@ jobs:
               onnx.save(m, "/tmp/dec_full.onnx")
               os.replace("/tmp/dec_full.onnx", "/tmp/dec.onnx")
 
+          # 0) 验证 ONNX encoder 与 PyTorch 一致
+          import onnxruntime as ort0, numpy as np0
+          e0 = ort0.InferenceSession("/tmp/enc.onnx", providers=["CPUExecutionProvider"])
+          h_onnx = e0.run(None, {"input_ids": enc.input_ids.numpy().astype(np.int64),
+                                  "attention_mask": enc.attention_mask.numpy().astype(np.int64)})[0]
+          h_torch = h.numpy()
+          print("ENCODER diff:", float(np0.abs(h_onnx - h_torch).max()))
+          # 用 ONNX encoder 的输出再跑 decoder（模拟真实链路）
+          d0 = ort0.InferenceSession("/tmp/dec.onnx", providers=["CPUExecutionProvider"])
+          lg0 = d0.run(None, {"input_ids": dec_ids.numpy().astype(np.int64),
+                              "encoder_hidden_states": h_onnx,
+                              "encoder_attention_mask": enc.attention_mask.numpy().astype(np.int64)})[0][0,-1]
+          print("CHAIN top3:", np0.argsort(lg0)[-3:][::-1].tolist(), "（期望 50705）")
           # 1) PyTorch 参考
           with torch.no_grad():
               ref = model(input_ids=None, encoder_outputs=(h,), decoder_input_ids=dec_ids).logits[0,-1]
