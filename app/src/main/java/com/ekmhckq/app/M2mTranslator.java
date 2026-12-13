@@ -27,8 +27,60 @@ public class M2mTranslator {
 	private static OrtSession encoder, decoder;
 	private static Model spm;
 	private static SentencePieceAlgorithm algo;
+	// M2M100 的 id 映射来自 vocab.json（不是 spm 内置词表）
+	private static java.util.Map<String, Integer> tok2id;
+	private static java.util.Map<Integer, String> id2tok;
 	private static boolean ready = false;
 	private static String lastError = "";
+
+	/** 从 assets/vocab.json 加载 M2M100 的 token→id 映射 */
+	private static void loadVocab(Context c) {
+		try {
+			java.io.InputStream in = c.getAssets().open("vocab.json");
+			java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+			byte[] buf = new byte[1 << 16];
+			int n;
+			while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+			in.close();
+			org.json.JSONObject o = new org.json.JSONObject(bos.toString("UTF-8"));
+			tok2id = new java.util.HashMap<String, Integer>(o.length() * 2);
+			id2tok = new java.util.HashMap<Integer, String>(o.length() * 2);
+			java.util.Iterator<String> it = o.keys();
+			while (it.hasNext()) {
+				String k = it.next();
+				int v = o.getInt(k);
+				tok2id.put(k, v);
+				id2tok.put(v, k);
+			}
+			TranslateHelper.log("vocab.json 加载 " + tok2id.size() + " 项");
+		} catch (Throwable t) {
+			TranslateHelper.log("vocab.json 加载失败: " + t);
+		}
+	}
+
+	/** spm id -> 词表 id（vocab.json） */
+	private static List<Integer> toVocabIds(List<Integer> spmIds) {
+		List<Integer> out = new java.util.ArrayList<Integer>();
+		for (int sid : spmIds) {
+			String piece = spm.tokenById(sid);
+			Integer vid = tok2id == null ? null : tok2id.get(piece);
+			if (vid != null) out.add(vid);
+		}
+		return out;
+	}
+
+	/** 词表 id（vocab.json）-> spm id，用于解码 */
+	private static List<Integer> toSpmIds(List<Integer> vocabIds) {
+		List<Integer> out = new java.util.ArrayList<Integer>();
+		for (int vid : vocabIds) {
+			String piece = id2tok == null ? null : id2tok.get(vid);
+			if (piece != null) {
+				int sid = spm.getIdForToken(piece);
+				if (sid >= 0) out.add(sid);
+			}
+		}
+		return out;
+	}
 
 	/** 从 meta.json 读语言 token（自己导出的模型带这个文件） */
 	private static void loadMeta(File dir) {
@@ -78,6 +130,7 @@ public class M2mTranslator {
 			spm = Model.parseFrom(Paths.get(sp.getAbsolutePath()));
 			algo = new SentencePieceAlgorithm(true, Scoring.HIGHEST_SCORE);
 			loadMeta(dir);
+			loadVocab(c);
 			ready = true;
 			TranslateHelper.log("M2M 初始化成功");
 			return true;
@@ -94,7 +147,7 @@ public class M2mTranslator {
 			int lang = japanese ? LANG_JA : LANG_EN;
 			List<Integer> ids = new ArrayList<Integer>();
 			ids.add(lang);
-			ids.addAll(spm.encodeNormalized(text, algo));
+			ids.addAll(toVocabIds(spm.encodeNormalized(text, algo)));
 			ids.add(EOS);
 
 			int n = ids.size();
@@ -143,7 +196,7 @@ public class M2mTranslator {
 				out.add(best);
 			}
 			er.close();
-			return spm.decodeSmart(out.subList(1, out.size()));
+			return spm.decodeSmart(toSpmIds(out.subList(1, out.size())));
 		} catch (Throwable t) {
 			TranslateHelper.log("M2M 翻译异常: " + t);
 			return null;
