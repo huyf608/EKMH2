@@ -343,6 +343,33 @@
 
 
             <LinearLayout
+                android:id="@+id/row_ui_style"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="界面风格"
+                    android:textColor="#F2F2F5"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/tv_ui_style_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="默认 ›"
+                    android:textColor="#8A8A96"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/row_notice"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
