@@ -504,7 +504,6 @@ public class MainActivity extends Activity {
 		try {
 			ViewGroup ps = (ViewGroup) findViewById(R.id.page_settings);
 			if (ps == null) return;
-			ps.setBackgroundColor(UiTheme.bg(this));
 			for (int i = 0; i < ps.getChildCount(); i++) {
 				View ch = ps.getChildAt(i);
 				if (ch instanceof android.widget.LinearLayout) {
