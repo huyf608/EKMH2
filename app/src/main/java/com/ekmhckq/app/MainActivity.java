@@ -105,6 +105,8 @@ public class MainActivity extends Activity {
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		// 补丁（Mod）：先应用外部补丁，再读取主题等设置
+		try { PatchManager.applyAll(this); } catch (Throwable ignored) { }
 		// UI 风格：默认 / Miuix
 		String uiStyle = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
 		int themeMode = getSharedPreferences("ekmhckq", 0).getInt("theme_mode", 0);
@@ -172,6 +174,21 @@ public class MainActivity extends Activity {
 			}
 		} catch (Throwable t) {
 			TranslateHelper.log("主题设置行绑定异常: " + t);
+		}
+
+		// 补丁（Mod）
+		try {
+			View rowPatch = findViewById(R.id.row_patch);
+			if (rowPatch != null) {
+				rowPatch.setBackground(UiTheme.card(this));
+				rowPatch.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						startActivity(new android.content.Intent(MainActivity.this, PatchActivity.class));
+					}
+				});
+			}
+		} catch (Throwable t) {
+			TranslateHelper.log("row_patch: " + t);
 		}
 
 		// 更好的启动动画
