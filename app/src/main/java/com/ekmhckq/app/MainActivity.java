@@ -228,12 +228,11 @@ public class MainActivity extends Activity {
 		// 翻译要用 Download 里的模型，需要「所有文件访问」权限
 		if (android.os.Build.VERSION.SDK_INT >= 30
 				&& !android.os.Environment.isExternalStorageManager()) {
-			final android.app.AlertDialog permDlg = UiDialog.builder(this)
-					.setTitle("需要文件访问权限")
-					.setMessage("翻译功能要读取 Download 里的模型文件（.gguf）。\n\n点「去设置」后，请选择「允许管理所有文件」。")
-					.setPositiveButton("去设置", new android.content.DialogInterface.OnClickListener() {
+			UiDialog.confirm(this, "需要文件访问权限",
+					"翻译功能要读取 Download 里的模型文件（.gguf）。\n\n点「去设置」后，请选择「允许管理所有文件」。",
+					"去设置", "稍后", new Runnable() {
 						@Override
-						public void onClick(android.content.DialogInterface dialog, int which) {
+						public void run() {
 							try {
 								android.content.Intent i = new android.content.Intent(
 										android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
@@ -246,10 +245,7 @@ public class MainActivity extends Activity {
 								} catch (Throwable ignored) { }
 							}
 						}
-					})
-					.setNegativeButton("稍后", null)
-					.create();
-			UiDialog.show(permDlg, this);
+					});
 		}
 
 		tvBg = (TextView) findViewById(R.id.tv_bg);
@@ -434,27 +430,21 @@ public class MainActivity extends Activity {
 	private void showThemeDialog(final TextView labelTv) {
 		final String[] modes = {"跟随系统", "浅色", "深色"};
 		int cur = UiTheme.themeMode(this);
-		final android.app.AlertDialog dlg = UiDialog.builder(this)
-				.setTitle("主题模式")
-				.setSingleChoiceItems(modes, cur, new android.content.DialogInterface.OnClickListener() {
+		UiDialog.choice(this, "主题模式", modes, cur, "主题色",
+				new Runnable() {
 					@Override
-					public void onClick(android.content.DialogInterface d, int which) {
+					public void run() {
+						showThemeColorDialog(labelTv);
+					}
+				},
+				new UiDialog.OnChoice() {
+					@Override
+					public void onChoice(int which) {
 						getSharedPreferences("ekmhckq", 0).edit().putInt("theme_mode", which).apply();
-						d.dismiss();
 						updateThemeLabel(labelTv);
 						recreate();
 					}
-				})
-				.setPositiveButton("主题色", new android.content.DialogInterface.OnClickListener() {
-					@Override
-					public void onClick(android.content.DialogInterface d, int w) {
-						showThemeColorDialog(labelTv);
-					}
-				})
-				.setNegativeButton("取消", null)
-				.create();
-		UiDialog.apply(dlg, this);
-		dlg.show();
+				});
 	}
 
 	private void showThemeColorDialog(final TextView labelTv) {
@@ -463,21 +453,14 @@ public class MainActivity extends Activity {
 		String cur = getSharedPreferences("ekmhckq", 0).getString("theme_color", "auto");
 		int idx = 0;
 		for (int i = 0; i < keys.length; i++) if (keys[i].equals(cur)) idx = i;
-		final android.app.AlertDialog dlg = UiDialog.builder(this)
-				.setTitle("主题色")
-				.setSingleChoiceItems(names, idx, new android.content.DialogInterface.OnClickListener() {
-					@Override
-					public void onClick(android.content.DialogInterface d, int which) {
-						getSharedPreferences("ekmhckq", 0).edit().putString("theme_color", keys[which]).apply();
-						d.dismiss();
-						updateThemeLabel(labelTv);
-						recreate();
-					}
-				})
-				.setNegativeButton("取消", null)
-				.create();
-		UiDialog.apply(dlg, this);
-		dlg.show();
+		UiDialog.choice(this, "主题色", names, idx, new UiDialog.OnChoice() {
+			@Override
+			public void onChoice(int which) {
+				getSharedPreferences("ekmhckq", 0).edit().putString("theme_color", keys[which]).apply();
+				updateThemeLabel(labelTv);
+				recreate();
+			}
+		});
 	}
 
 	private void updateUiStyleLabel(TextView tv) {
@@ -492,22 +475,15 @@ public class MainActivity extends Activity {
 		final String cur = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
 		final String[] names = {"默认", "Miuix 风格（MIUI 蓝）", "Material 风格"};
 		int checked = "miuix".equals(cur) ? 1 : ("material".equals(cur) ? 2 : 0);
-		final android.app.AlertDialog dlg = UiDialog.builder(this)
-				.setTitle("UI 风格")
-				.setSingleChoiceItems(names, checked, new android.content.DialogInterface.OnClickListener() {
-					@Override
-					public void onClick(android.content.DialogInterface d, int which) {
-						getSharedPreferences("ekmhckq", 0).edit()
-								.putString("ui_style", which == 1 ? "miuix" : (which == 2 ? "material" : "default")).apply();
-						d.dismiss();
-						updateUiStyleLabel(labelTv);
-						recreate();
-					}
-				})
-				.setNegativeButton("取消", null)
-				.create();
-		UiDialog.apply(dlg, this);
-		dlg.show();
+		UiDialog.choice(this, "UI 风格", names, checked, new UiDialog.OnChoice() {
+			@Override
+			public void onChoice(int which) {
+				getSharedPreferences("ekmhckq", 0).edit()
+						.putString("ui_style", which == 1 ? "miuix" : (which == 2 ? "material" : "default")).apply();
+				updateUiStyleLabel(labelTv);
+				recreate();
+			}
+		});
 	}
 
 	/** 遍历设置页，把文字色统一成主题色（15sp 标题 / 其余副标题） */

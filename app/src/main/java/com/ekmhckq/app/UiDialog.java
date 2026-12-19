@@ -72,6 +72,12 @@ public class UiDialog {
 	/** 标题 + 单选列表 */
 	public static void choice(Context c, String title, final String[] items, int checked,
 							  final OnChoice cb) {
+		choice(c, title, items, checked, null, null, cb);
+	}
+
+	/** 标题 + 单选列表 + 可选右侧按钮（如「主题色」）；含 \n 的项用双行布局 */
+	public static void choice(Context c, String title, final String[] items, int checked,
+							  String positiveText, final Runnable onPositive, final OnChoice cb) {
 		final Activity a = (Activity) c;
 		final android.app.Dialog d = new android.app.Dialog(a);
 		d.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -82,9 +88,19 @@ public class UiDialog {
 		t.setText(title);
 		t.setTextColor(UiTheme.text(c));
 
+		int itemLayout = R.layout.item_choice;
+		if (items != null) {
+			for (String it : items) {
+				if (it != null && it.indexOf('\n') >= 0) {
+					itemLayout = R.layout.item_choice2;
+					break;
+				}
+			}
+		}
+
 		ListView lv = (ListView) v.findViewById(R.id.lv_choice);
 		final int[] sel = {checked};
-		lv.setAdapter(new ArrayAdapter<String>(c, R.layout.item_choice, R.id.choice_text, items) {
+		lv.setAdapter(new ArrayAdapter<String>(c, itemLayout, R.id.choice_text, items) {
 			@Override
 			public View getView(int pos, View convert, ViewGroup parent) {
 				TextView tv = (TextView) super.getView(pos, convert, parent);
@@ -102,12 +118,67 @@ public class UiDialog {
 			}
 		});
 
+		TextView posTv = (TextView) v.findViewById(R.id.list_positive);
+		if (posTv != null && positiveText != null) {
+			posTv.setVisibility(View.VISIBLE);
+			posTv.setText(positiveText);
+			posTv.setTextColor(UiTheme.accent(c));
+			posTv.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View x) {
+					d.dismiss();
+					if (onPositive != null) onPositive.run();
+				}
+			});
+		}
+
 		TextView cancel = (TextView) v.findViewById(R.id.list_cancel);
 		cancel.setTextColor(UiTheme.sub(c));
 		cancel.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View x) {
 				d.dismiss();
+			}
+		});
+
+		show(a, d, v);
+	}
+
+	/** 标题 + 消息 + 取消/确定（圆角卡片，对齐「自定义背景图」弹窗样式） */
+	public static void confirm(Context c, String title, String message, String okText,
+							   String cancelText, final Runnable onOk) {
+		final Activity a = (Activity) c;
+		final android.app.Dialog d = new android.app.Dialog(a);
+		d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+		View v = a.getLayoutInflater().inflate(R.layout.dialog_confirm, null);
+
+		v.findViewById(R.id.confirm_card).setBackground(UiTheme.card(c));
+		TextView t = (TextView) v.findViewById(R.id.confirm_title);
+		t.setText(title);
+		t.setTextColor(UiTheme.text(c));
+
+		TextView msg = (TextView) v.findViewById(R.id.confirm_msg);
+		msg.setText(message);
+		msg.setTextColor(UiTheme.sub(c));
+
+		TextView cancel = (TextView) v.findViewById(R.id.confirm_cancel);
+		cancel.setText(cancelText == null ? "取消" : cancelText);
+		cancel.setTextColor(UiTheme.sub(c));
+		cancel.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View x) {
+				d.dismiss();
+			}
+		});
+
+		TextView ok = (TextView) v.findViewById(R.id.confirm_ok);
+		ok.setText(okText);
+		ok.setTextColor(UiTheme.accent(c));
+		ok.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View x) {
+				d.dismiss();
+				if (onOk != null) onOk.run();
 			}
 		});
 

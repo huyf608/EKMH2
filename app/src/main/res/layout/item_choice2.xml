@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/choice_text"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:lineSpacingExtra="2dp"
+    android:paddingVertical="10dp"
+    android:paddingHorizontal="6dp"
+    android:textSize="14sp" />

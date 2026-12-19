@@ -162,11 +162,11 @@ public class MotorActivity extends Activity {
 
 	/** 无障碍空壳状态：提示“去修复”（对齐 v21 源码的提示） */
 	private void showFixDialog() {
-		final AlertDialog dlg = UiDialog.builder(this)
-				.setTitle("⚠️ 权限无效")
-				.setMessage("检测到无障碍开关已打开，但底层服务未连接（空壳状态）。\n\n请前往系统设置，将该服务【关闭】后重新【开启】！")
-				.setPositiveButton("去修复", new DialogInterface.OnClickListener() {
-					@Override public void onClick(DialogInterface d, int w) {
+		UiDialog.confirm(this, "⚠️ 权限无效",
+				"检测到无障碍开关已打开，但底层服务未连接（空壳状态）。\n\n请前往系统设置，将该服务【关闭】后重新【开启】！",
+				"去修复", "取消", new Runnable() {
+					@Override
+					public void run() {
 						if (MotorRootHelper.isRoot(MotorActivity.this)) {
 							boolean ok = MotorRootHelper.fixAccessibility(MotorActivity.this);
 							toast(ok ? "已尝试修复，请重新打开无障碍" : "修复失败");
@@ -176,10 +176,7 @@ public class MotorActivity extends Activity {
 						}
 						refreshStatus();
 					}
-				})
-				.setNegativeButton("取消", null)
-				.create();
-		UiDialog.show(dlg, this);
+				});
 	}
 
 	private void pickApp() {
@@ -193,16 +190,13 @@ public class MotorActivity extends Activity {
 				pkgs.add(ai.packageName);
 				names.add(label + "\n" + ai.packageName);
 			}
-			AlertDialog.Builder b = UiDialog.builder(this);
-			b.setTitle("选择要监听的 App");
-			b.setItems(names.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
-				@Override public void onClick(DialogInterface d, int which) {
-					etPkg.setText(pkgs.get(which));
-				}
-			});
-			b.setNegativeButton("取消", null);
-			AlertDialog dlg = b.create();
-			UiDialog.show(dlg, this);
+			UiDialog.choice(this, "选择要监听的 App",
+					names.toArray(new String[0]), -1, new UiDialog.OnChoice() {
+						@Override
+						public void onChoice(int pos) {
+							etPkg.setText(pkgs.get(pos));
+						}
+					});
 		} catch (Throwable t) {
 			toast("无法获取应用列表");
 		}
@@ -224,21 +218,18 @@ public class MotorActivity extends Activity {
 	}
 
 	private void removeTarget(final String pkg) {
-		final AlertDialog dlg = UiDialog.builder(this)
-				.setTitle("删除确认")
-				.setMessage("确定要移除对 " + pkg + " 的监听吗？")
-				.setPositiveButton("删除", new DialogInterface.OnClickListener() {
-					@Override public void onClick(DialogInterface d, int w) {
+		UiDialog.confirm(this, "删除确认",
+				"确定要移除对 " + pkg + " 的监听吗？",
+				"删除", "取消", new Runnable() {
+					@Override
+					public void run() {
 						LinkedHashMap<String, Long> m = MotorTargets.load(MotorActivity.this);
 						m.remove(pkg);
 						MotorTargets.save(MotorActivity.this, m);
 						if (MotorRootHelper.isRootMode(MotorActivity.this)) MotorRootHelper.syncRootScripts(MotorActivity.this);
 						refreshList();
 					}
-				})
-				.setNegativeButton("取消", null)
-				.create();
-		UiDialog.show(dlg, this);
+				});
 	}
 
 	private void refreshList() {
