@@ -159,9 +159,10 @@ public class MotorActivity extends Activity {
 			if (am == null) return false;
 			for (android.accessibilityservice.AccessibilityServiceInfo si
 					: am.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
-				if (si.resolveInfo == null || si.resolveInfo.serviceInfo == null) continue;
-				String pn = si.resolveInfo.serviceInfo.packageName;
-				String cn = si.resolveInfo.serviceInfo.name;
+				android.content.pm.ResolveInfo ri = si.getResolveInfo();
+				if (ri == null || ri.serviceInfo == null) continue;
+				String pn = ri.serviceInfo.packageName;
+				String cn = ri.serviceInfo.name;
 				if (pn.equals(getPackageName()) && cn.equals(MotorAccessibilityService.class.getName())) return true;
 			}
 		} catch (Throwable t) { }
