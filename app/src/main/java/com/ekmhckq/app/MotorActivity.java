@@ -96,6 +96,11 @@ public class MotorActivity extends Activity {
 		rootBtn.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { toggleRoot(); }
 		});
+		status.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				if (isAccessibilityEnabled() && !MotorAccessibilityService.connected) showFixDialog();
+			}
+		});
 
 		refreshList();
 		UiTheme.applySystemBars(this);
@@ -153,6 +158,28 @@ public class MotorActivity extends Activity {
 		status.setText(sb.toString());
 		if (!root) rootBtn.setVisibility(View.GONE);
 		else rootBtn.setText(rootMode ? "关闭 Root 模式动画触发" : "Root 模式动画触发");
+	}
+
+	/** 无障碍空壳状态：提示“去修复”（对齐 v21 源码的提示） */
+	private void showFixDialog() {
+		final AlertDialog dlg = UiDialog.builder(this)
+				.setTitle("⚠️ 权限无效")
+				.setMessage("检测到无障碍开关已打开，但底层服务未连接（空壳状态）。\n\n请前往系统设置，将该服务【关闭】后重新【开启】！")
+				.setPositiveButton("去修复", new DialogInterface.OnClickListener() {
+					@Override public void onClick(DialogInterface d, int w) {
+						if (MotorRootHelper.isRoot(MotorActivity.this)) {
+							boolean ok = MotorRootHelper.fixAccessibility(MotorActivity.this);
+							toast(ok ? "已尝试修复，请重新打开无障碍" : "修复失败");
+						} else {
+							try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+							catch (Throwable t) { toast("无法打开无障碍设置"); }
+						}
+						refreshStatus();
+					}
+				})
+				.setNegativeButton("取消", null)
+				.create();
+		UiDialog.show(dlg, this);
 	}
 
 	private void pickApp() {
