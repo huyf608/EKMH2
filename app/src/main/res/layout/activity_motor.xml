@@ -30,6 +30,30 @@
             android:textSize="12sp" />
 
         <LinearLayout
+            android:id="@+id/motor_switch_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/tv_motor_enabled"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="触发功能（root / 无障碍 自动）"
+                android:textSize="15sp" />
+
+            <Switch
+                android:id="@+id/motor_enabled_switch"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/motor_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

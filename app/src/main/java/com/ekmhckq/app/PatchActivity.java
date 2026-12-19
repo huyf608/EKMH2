@@ -89,6 +89,7 @@ public class PatchActivity extends Activity {
 			cb.setOnClickListener(new View.OnClickListener() {
 				@Override public void onClick(View v) {
 					PatchManager.setEnabled(PatchActivity.this, p.file.getName(), cb.isChecked());
+					if (cb.isChecked()) PatchManager.resetApplied(PatchActivity.this, p.file.getName());
 					toast(cb.isChecked() ? "已启用，重启 App 后生效" : "已停用，重启 App 后生效");
 				}
 			});

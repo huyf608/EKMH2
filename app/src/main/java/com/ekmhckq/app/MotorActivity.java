@@ -23,10 +23,12 @@ import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -47,6 +49,7 @@ public class MotorActivity extends Activity {
 	private LinearLayout listBox;
 	private TextView status;
 	private Button rootBtn, accessBtn;
+	private Switch switchEnabled;
 
 	static class AppInfo {
 		final String name;
@@ -124,6 +127,19 @@ public class MotorActivity extends Activity {
 		rootBtn.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { toggleRoot(); }
 		});
+		// 触发功能总开关（root / 无障碍 共用）
+		findViewById(R.id.motor_switch_row).setBackground(UiTheme.card(this));
+		((TextView) findViewById(R.id.tv_motor_enabled)).setTextColor(text);
+		switchEnabled = (Switch) findViewById(R.id.motor_enabled_switch);
+		switchEnabled.setChecked(MotorRootHelper.isTriggerEnabled(this));
+		switchEnabled.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+			@Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+				getSharedPreferences("ekmhckq", 0).edit().putBoolean("motor_enabled", checked).apply();
+				MotorRootHelper.syncEnabledFlag(MotorActivity.this);
+				toast(checked ? "触发功能已开启：动画与震动正常加载" : "触发功能已关闭：动画与震动全部拒绝加载");
+				refreshStatus();
+			}
+		});
 		View stopBtn = findViewById(R.id.motor_stop);
 		if (stopBtn != null) {
 			styleButton(stopBtn);
@@ -156,6 +172,7 @@ public class MotorActivity extends Activity {
 	@Override
 	protected void onResume() {
 		super.onResume();
+		MotorRootHelper.syncEnabledFlag(this);
 		refreshStatus();
 		checkAndActivateRootMode();
 	}
@@ -193,6 +210,7 @@ public class MotorActivity extends Activity {
 		else if (connected) sb.append("已开启");
 		else sb.append("开关已打开，但底层服务未连接（空壳状态）—— 请去系统设置里关闭后重新开启");
 		sb.append("\n悬浮窗权限：").append(overlay ? "已授权" : "未授权（测试按钮需要，无障碍服务触发不需要）");
+		sb.append("\n触发功能：").append(MotorRootHelper.isTriggerEnabled(this) ? "开启（动画/震动正常加载）" : "关闭（动画/震动拒绝加载）");
 		sb.append("\nRoot：").append(root ? "可用" : "不可用");
 		sb.append("  |  Root 动画触发：").append(rootMode ? "开启" : "关闭");
 		status.setText(sb.toString());
@@ -568,6 +586,10 @@ public class MotorActivity extends Activity {
 	}
 
 	private void testGlow() {
+		if (!MotorRootHelper.isTriggerEnabled(this)) {
+			toast("触发功能已关闭，动画/震动已拒绝");
+			return;
+		}
 		if (!Settings.canDrawOverlays(this)) {
 			try {
 				Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,

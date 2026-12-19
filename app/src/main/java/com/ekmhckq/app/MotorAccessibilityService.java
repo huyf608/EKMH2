@@ -68,6 +68,7 @@ public class MotorAccessibilityService extends AccessibilityService {
 	@Override
 	public void onAccessibilityEvent(AccessibilityEvent event) {
 		if (event == null) return;
+		if (!MotorRootHelper.isTriggerEnabled(this)) return;
 		// root 模式：由 root watcher 处理，避免重复触发
 		if (new File(getFilesDir(), "root_mode").exists()) return;
 		if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;

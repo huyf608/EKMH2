@@ -32,6 +32,10 @@ public class MotorOverlayService extends Service {
 
 	@Override
 	public int onStartCommand(Intent intent, int flags, int startId) {
+		if (!MotorRootHelper.isTriggerEnabled(this)) {
+			stopSelf();
+			return START_NOT_STICKY;
+		}
 		int duration = 500;
 		if (intent != null) duration = intent.getIntExtra("duration", 500);
 		final int dur = Math.max(50, Math.min(duration, 10000));

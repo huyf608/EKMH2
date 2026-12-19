@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
 	protected void onCreate(Bundle savedInstanceState) {
 		// 补丁（Mod）：先应用外部补丁，再读取主题等设置
 		try { PatchManager.applyAll(this); } catch (Throwable ignored) { }
+		try { MotorRootHelper.syncEnabledFlag(this); } catch (Throwable ignored) { }
 		// UI 风格：默认 / Miuix
 		String uiStyle = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
 		int themeMode = getSharedPreferences("ekmhckq", 0).getInt("theme_mode", 0);

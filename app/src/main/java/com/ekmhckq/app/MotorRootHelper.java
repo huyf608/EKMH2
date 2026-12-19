@@ -47,6 +47,23 @@ public class MotorRootHelper {
 		}
 	}
 
+	/** 触发功能总开关（默认开启）；root / 无障碍 两种模式共用 */
+	public static boolean isTriggerEnabled(Context c) {
+		return c.getSharedPreferences("ekmhckq", 0).getBoolean("motor_enabled", true);
+	}
+
+	/** 把总开关同步到 files/motor_enabled（"1"/"0"），root 守护脚本每轮读取 */
+	public static void syncEnabledFlag(Context c) {
+		try {
+			java.io.File dir = c.getFilesDir();
+			if (dir != null) dir.mkdirs();
+			java.io.File f = new java.io.File(c.getFilesDir(), "motor_enabled");
+			java.io.FileWriter fw = new java.io.FileWriter(f, false);
+			fw.write(isTriggerEnabled(c) ? "1" : "0");
+			fw.close();
+		} catch (Throwable ignored) { }
+	}
+
 	public static boolean isRoot(Context c) {
 		String out = su("whoami");
 		return out != null && out.trim().contains("root");

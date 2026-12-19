@@ -99,7 +99,11 @@ public class PatchManager {
 		for (Patch p : patches) {
 			if (!p.enabled) continue;
 			try {
-				JSONObject o = new JSONObject(read(p.file));
+				String txt = read(p.file);
+				String h = String.valueOf(txt.hashCode());
+				String last = c.getSharedPreferences(PREF, 0).getString("h_" + p.file.getName(), "");
+				if (h.equals(last)) continue;   // 文件没变：不重复应用（保留用户在 UI 的修改）
+				JSONObject o = new JSONObject(txt);
 				// 1) 设置项
 				JSONObject prefs = o.optJSONObject("prefs");
 				if (prefs != null) {
@@ -132,8 +136,17 @@ public class PatchManager {
 					MotorTargets.save(c, m);
 					if (MotorRootHelper.isRootMode(c)) MotorRootHelper.syncRootScripts(c);
 				}
+				// 应用完成，记录文件哈希
+				c.getSharedPreferences(PREF, 0).edit()
+						.putString("h_" + p.file.getName(), h).apply();
+				try { MotorRootHelper.syncEnabledFlag(c); } catch (Throwable ignored) { }
 			} catch (Throwable ignored) { }
 		}
+	}
+
+	/** 清掉“已应用”记录（重新启用补丁时用，下次启动会重新应用） */
+	public static void resetApplied(Context c, String fileName) {
+		c.getSharedPreferences(PREF, 0).edit().remove("h_" + fileName).apply();
 	}
 
 	/** 生成一个示例补丁模板 */

@@ -12,6 +12,8 @@ import android.view.WindowManager;
 public class MotorEdgeGlow {
 
 	public static void show(final Context context, final long duration) {
+		// 触发功能关闭：任何动画拒绝加载
+		if (!MotorRootHelper.isTriggerEnabled(context)) return;
 		final long dur = duration > 0 ? Math.min(duration, 10000) : 500;
 		new Handler(Looper.getMainLooper()).post(new Runnable() {
 			@Override
