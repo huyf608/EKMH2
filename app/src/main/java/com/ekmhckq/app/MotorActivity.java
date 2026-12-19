@@ -1,11 +1,11 @@
 package com.ekmhckq.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -13,15 +13,30 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.accessibility.AccessibilityManager;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -31,7 +46,19 @@ public class MotorActivity extends Activity {
 	private EditText etPkg, etDur;
 	private LinearLayout listBox;
 	private TextView status;
-	private Button rootBtn;
+	private Button rootBtn, accessBtn;
+
+	static class AppInfo {
+		final String name;
+		final String pkg;
+		final Drawable icon;
+
+		AppInfo(String n, String p, Drawable i) {
+			name = n;
+			pkg = p;
+			icon = i;
+		}
+	}
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -69,27 +96,28 @@ public class MotorActivity extends Activity {
 		rootBtn = (Button) findViewById(R.id.motor_root_btn);
 		rootBtn.setTextColor(UiTheme.buttonText(this));
 		rootBtn.setBackground(UiTheme.button(this));
+		accessBtn = (Button) findViewById(R.id.motor_access);
+		styleButton(accessBtn);
 
 		styleButton(findViewById(R.id.motor_pick));
 		styleButton(findViewById(R.id.motor_add));
 		styleButton(findViewById(R.id.motor_test));
-		styleButton(findViewById(R.id.motor_access));
 
 		findViewById(R.id.motor_pick).setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { pickApp(); }
 		});
 		findViewById(R.id.motor_add).setOnClickListener(new View.OnClickListener() {
-			@Override public void onClick(View v) { addTarget(); }
+			@Override public void onClick(View v) { addTargets(); }
 		});
 		findViewById(R.id.motor_test).setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { testGlow(); }
 		});
-		findViewById(R.id.motor_access).setOnClickListener(new View.OnClickListener() {
+		accessBtn.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				try {
 					startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
 				} catch (Throwable t) {
-					toast("无法打开无障碍设置");
+					toast("无法打开设置");
 				}
 			}
 		});
@@ -118,6 +146,7 @@ public class MotorActivity extends Activity {
 	protected void onResume() {
 		super.onResume();
 		refreshStatus();
+		checkAndActivateRootMode();
 	}
 
 	private void toast(String s) {
@@ -126,18 +155,17 @@ public class MotorActivity extends Activity {
 
 	private boolean isAccessibilityEnabled() {
 		try {
-			String svc = getPackageName() + "/" + MotorAccessibilityService.class.getName();
-			String shortSvc = getPackageName() + "/.MotorAccessibilityService";
-			String en = Settings.Secure.getString(getContentResolver(),
-					Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-			if (en == null) return false;
-			for (String s : en.split(":")) {
-				if (s.equals(svc) || s.equals(shortSvc)) return true;
+			AccessibilityManager am = (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
+			if (am == null) return false;
+			for (android.accessibilityservice.AccessibilityServiceInfo si
+					: am.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+				if (si.resolveInfo == null || si.resolveInfo.serviceInfo == null) continue;
+				String pn = si.resolveInfo.serviceInfo.packageName;
+				String cn = si.resolveInfo.serviceInfo.name;
+				if (pn.equals(getPackageName()) && cn.equals(MotorAccessibilityService.class.getName())) return true;
 			}
-			return en.contains(svc) || en.contains(shortSvc);
-		} catch (Throwable t) {
-			return false;
-		}
+		} catch (Throwable t) { }
+		return false;
 	}
 
 	private void refreshStatus() {
@@ -145,19 +173,111 @@ public class MotorActivity extends Activity {
 		boolean connected = MotorAccessibilityService.connected;
 		boolean root = MotorRootHelper.isRoot(this);
 		boolean rootMode = MotorRootHelper.isRootMode(this);
+		boolean overlay = false;
+		try { overlay = Settings.canDrawOverlays(this); } catch (Throwable ignored) { }
 		StringBuilder sb = new StringBuilder();
 		sb.append("无障碍服务：");
 		if (!on) sb.append("未开启");
 		else if (connected) sb.append("已开启");
 		else sb.append("开关已打开，但底层服务未连接（空壳状态）—— 请去系统设置里关闭后重新开启");
-		boolean overlay = false;
-		try { overlay = Settings.canDrawOverlays(this); } catch (Throwable ignored) { }
 		sb.append("\n悬浮窗权限：").append(overlay ? "已授权" : "未授权（测试按钮需要，无障碍服务触发不需要）");
 		sb.append("\nRoot：").append(root ? "可用" : "不可用");
 		sb.append("  |  Root 动画触发：").append(rootMode ? "开启" : "关闭");
 		status.setText(sb.toString());
 		if (!root) rootBtn.setVisibility(View.GONE);
-		else rootBtn.setText(rootMode ? "关闭 Root 模式动画触发" : "Root 模式动画触发");
+		else {
+			rootBtn.setVisibility(View.VISIBLE);
+			rootBtn.setText(rootMode ? "关闭 Root 模式动画触发" : "Root 模式动画触发");
+		}
+	}
+
+	/** 和原版一致：Root 可用时自动静默开启无障碍；否则按普通状态显示按钮 */
+	private void checkAndActivateRootMode() {
+		new Thread(new Runnable() {
+			@Override public void run() {
+				boolean hasRoot = false;
+				try {
+					Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", "whoami"});
+					BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
+					String out = r.readLine();
+					int code = p.waitFor();
+					if (code == 0 && out != null && out.trim().equals("root")) hasRoot = true;
+				} catch (Throwable ignored) { }
+				final boolean hr = hasRoot;
+				runOnUiThread(new Runnable() {
+					@Override public void run() {
+						if (hr) {
+							accessBtn.setVisibility(View.GONE);
+							silentEnableAccessibility();
+						} else {
+							checkNormalAccessibilityStatus();
+						}
+					}
+				});
+			}
+		}).start();
+	}
+
+	private void silentEnableAccessibility() {
+		new Thread(new Runnable() {
+			@Override public void run() {
+				try {
+					String myService = getPackageName() + "/" + MotorAccessibilityService.class.getName();
+					Process p1 = Runtime.getRuntime().exec(new String[]{"su", "-c",
+							"settings get secure enabled_accessibility_services"});
+					BufferedReader r1 = new BufferedReader(new InputStreamReader(p1.getInputStream()));
+					String currentServices = r1.readLine();
+					p1.waitFor();
+					if (currentServices == null) currentServices = "";
+					currentServices = currentServices.trim();
+					String newServices;
+					if (currentServices.isEmpty() || currentServices.equals("null")) {
+						newServices = myService;
+					} else if (!currentServices.contains(myService)) {
+						newServices = currentServices + ":" + myService;
+					} else {
+						newServices = currentServices;
+					}
+					Process p2 = Runtime.getRuntime().exec(new String[]{"su", "-c",
+							"settings put secure enabled_accessibility_services " + newServices
+									+ " && settings put secure accessibility_enabled 1"});
+					p2.waitFor();
+					int retry = 0;
+					while (!MotorAccessibilityService.connected && retry < 10) {
+						Thread.sleep(300);
+						retry++;
+					}
+					final boolean ok = MotorAccessibilityService.connected;
+					runOnUiThread(new Runnable() {
+						@Override public void run() {
+							if (ok) {
+								toast("⚡ Root 静默激活成功");
+							} else {
+								toast("Root 注入完毕，但系统未响应，请手动开启一次");
+								accessBtn.setVisibility(View.VISIBLE);
+							}
+							refreshStatus();
+						}
+					});
+				} catch (Throwable t) {
+					runOnUiThread(new Runnable() {
+						@Override public void run() {
+							toast("Root 命令执行失败");
+							accessBtn.setVisibility(View.VISIBLE);
+						}
+					});
+				}
+			}
+		}).start();
+	}
+
+	private void checkNormalAccessibilityStatus() {
+		boolean enabled = isAccessibilityEnabled();
+		if (enabled && MotorAccessibilityService.connected) {
+			accessBtn.setVisibility(View.GONE);
+		} else {
+			accessBtn.setVisibility(View.VISIBLE);
+		}
 	}
 
 	/** 无障碍空壳状态：提示“去修复”（对齐 v21 源码的提示） */
@@ -165,73 +285,231 @@ public class MotorActivity extends Activity {
 		UiDialog.confirm(this, "⚠️ 权限无效",
 				"检测到无障碍开关已打开，但底层服务未连接（空壳状态）。\n\n请前往系统设置，将该服务【关闭】后重新【开启】！",
 				"去修复", "取消", new Runnable() {
-					@Override
-					public void run() {
+					@Override public void run() {
 						if (MotorRootHelper.isRoot(MotorActivity.this)) {
 							boolean ok = MotorRootHelper.fixAccessibility(MotorActivity.this);
 							toast(ok ? "已尝试修复，请重新打开无障碍" : "修复失败");
 						} else {
 							try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
-							catch (Throwable t) { toast("无法打开无障碍设置"); }
+							catch (Throwable t) { toast("无法打开设置"); }
 						}
 						refreshStatus();
 					}
 				});
 	}
 
+	/** 选择要监听的 App：图标 + 搜索 + 多选 + 计数 + 确认（对齐 MainActivity.kt） */
 	private void pickApp() {
 		try {
-			final PackageManager pm = getPackageManager();
-			List<ApplicationInfo> apps = pm.getInstalledApplications(0);
-			final List<String> pkgs = new ArrayList<String>();
-			final List<String> names = new ArrayList<String>();
-			for (ApplicationInfo ai : apps) {
-				CharSequence label = ai.loadLabel(pm);
-				pkgs.add(ai.packageName);
-				names.add(label + "\n" + ai.packageName);
+			int userApps = 0;
+			for (ApplicationInfo ai : getPackageManager().getInstalledApplications(0)) {
+				if ((ai.flags & ApplicationInfo.FLAG_SYSTEM) == 0) userApps++;
 			}
-			UiDialog.choice(this, "选择要监听的 App",
-					names.toArray(new String[0]), -1, new UiDialog.OnChoice() {
-						@Override
-						public void onChoice(int pos) {
-							etPkg.setText(pkgs.get(pos));
-						}
-					});
+			if (userApps < 5) {
+				UiDialog.confirm(this, "⚠️ 缺少应用列表权限",
+						"当前仅检测到极少数应用。请前往系统设置，允许本应用“获取应用列表”的权限。",
+						"去设置", "仍然尝试", new Runnable() {
+							@Override public void run() {
+								try {
+									Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+									intent.setData(Uri.parse("package:" + getPackageName()));
+									startActivity(intent);
+								} catch (Throwable ignored) { }
+							}
+						}, new Runnable() {
+							@Override public void run() { showAppListDialog(); }
+						});
+			} else {
+				showAppListDialog();
+			}
 		} catch (Throwable t) {
 			toast("无法获取应用列表");
 		}
 	}
 
-	private void addTarget() {
-		String pkg = etPkg.getText().toString().trim();
-		if (pkg.isEmpty()) { toast("请输入包名"); return; }
-		long dur = 500;
-		try { dur = Long.parseLong(etDur.getText().toString().trim()); } catch (Throwable ignored) { }
+	private void showAppListDialog() {
+		final android.app.Dialog dlg = new android.app.Dialog(this);
+		dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+		final View v = getLayoutInflater().inflate(R.layout.dialog_select_app, null);
+		v.setBackground(UiTheme.card(this));
+		dlg.setContentView(v);
+
+		final EditText etSearch = (EditText) v.findViewById(R.id.etSearch);
+		final TextView tvCount = (TextView) v.findViewById(R.id.tvCountInfo);
+		final TextView tvTitle = (TextView) v.findViewById(R.id.tvSelTitle);
+		final ListView lv = (ListView) v.findViewById(R.id.lvApps);
+		final TextView btnConfirm = (TextView) v.findViewById(R.id.btnConfirm);
+		final TextView btnCancel = (TextView) v.findViewById(R.id.btnCancel);
+
+		int text = UiTheme.text(this);
+		int sub = UiTheme.sub(this);
+		etSearch.setTextColor(text);
+		etSearch.setHintTextColor(sub);
+		tvCount.setTextColor(sub);
+		tvTitle.setTextColor(text);
+		btnConfirm.setTextColor(UiTheme.accent(this));
+		btnCancel.setTextColor(sub);
+
+		final List<AppInfo> allApps = new ArrayList<AppInfo>();
+		final List<AppInfo> filteredApps = new ArrayList<AppInfo>();
+		final LinkedHashSet<String> selectedPkgs = new LinkedHashSet<String>();
+
+		btnCancel.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View x) { dlg.dismiss(); }
+		});
+
+		new Thread(new Runnable() {
+			@Override public void run() {
+				try {
+					PackageManager pm = getPackageManager();
+					for (ApplicationInfo pkg : pm.getInstalledApplications(0)) {
+						if (pkg.packageName.equals(getPackageName())) continue;
+						Drawable ic = null;
+						try { ic = pkg.loadIcon(pm); } catch (Throwable ignored) { }
+						allApps.add(new AppInfo(String.valueOf(pkg.loadLabel(pm)), pkg.packageName, ic));
+					}
+					Collections.sort(allApps, new Comparator<AppInfo>() {
+						@Override public int compare(AppInfo a, AppInfo b) {
+							return a.name.compareToIgnoreCase(b.name);
+						}
+					});
+					filteredApps.addAll(allApps);
+				} catch (Throwable ignored) { }
+
+				runOnUiThread(new Runnable() {
+					@Override public void run() {
+						final BaseAdapter adapter = new BaseAdapter() {
+							@Override public int getCount() { return filteredApps.size(); }
+							@Override public Object getItem(int pos) { return filteredApps.get(pos); }
+							@Override public long getItemId(int pos) { return pos; }
+							@Override public View getView(int pos, View convert, ViewGroup parent) {
+								View row = convert != null ? convert
+										: getLayoutInflater().inflate(R.layout.item_select_app, parent, false);
+								AppInfo app = filteredApps.get(pos);
+								ImageView iv = (ImageView) row.findViewById(R.id.ivIcon);
+								if (app.icon != null) iv.setImageDrawable(app.icon);
+								TextView nm = (TextView) row.findViewById(R.id.tvAppName);
+								nm.setText(app.name);
+								nm.setTextColor(UiTheme.text(MotorActivity.this));
+								TextView pk = (TextView) row.findViewById(R.id.tvPkgInfo);
+								pk.setText(app.pkg);
+								pk.setTextColor(UiTheme.sub(MotorActivity.this));
+								CheckBox cb = (CheckBox) row.findViewById(R.id.cbSelect);
+								cb.setChecked(selectedPkgs.contains(app.pkg));
+								return row;
+							}
+						};
+						lv.setAdapter(adapter);
+						tvCount.setText("共 " + filteredApps.size() + " 个应用，已选 " + selectedPkgs.size() + " 个");
+
+						etSearch.addTextChangedListener(new TextWatcher() {
+							@Override public void beforeTextChanged(CharSequence s, int st, int c, int a) { }
+							@Override public void onTextChanged(CharSequence s, int st, int b, int c) { }
+							@Override public void afterTextChanged(Editable s) {
+								String kw = s.toString().toLowerCase();
+								filteredApps.clear();
+								for (AppInfo ai : allApps) {
+									if (ai.name.toLowerCase().contains(kw)
+											|| ai.pkg.toLowerCase().contains(kw)) {
+										filteredApps.add(ai);
+									}
+								}
+								adapter.notifyDataSetChanged();
+								tvCount.setText("共 " + filteredApps.size() + " 个应用，已选 " + selectedPkgs.size() + " 个");
+							}
+						});
+
+						lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+							@Override public void onItemClick(AdapterView<?> p, View view, int pos, long id) {
+								AppInfo ai = filteredApps.get(pos);
+								if (selectedPkgs.contains(ai.pkg)) selectedPkgs.remove(ai.pkg);
+								else selectedPkgs.add(ai.pkg);
+								adapter.notifyDataSetChanged();
+								tvCount.setText("共 " + filteredApps.size() + " 个应用，已选 " + selectedPkgs.size() + " 个");
+							}
+						});
+
+						btnConfirm.setOnClickListener(new View.OnClickListener() {
+							@Override public void onClick(View x) {
+								if (selectedPkgs.isEmpty()) {
+									toast("请至少选择一个应用");
+									return;
+								}
+								StringBuilder sb = new StringBuilder();
+								for (String p : selectedPkgs) {
+									if (sb.length() > 0) sb.append(',');
+									sb.append(p);
+								}
+								etPkg.setText(sb.toString());
+								dlg.dismiss();
+							}
+						});
+					}
+				});
+			}
+		}).start();
+
+		Window w = dlg.getWindow();
+		if (w != null) {
+			w.setBackgroundDrawable(new ColorDrawable(0));
+			int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.92f);
+			int height = (int) (getResources().getDisplayMetrics().heightPixels * 0.8f);
+			w.setLayout(width, height);
+		}
+		dlg.show();
+	}
+
+	/** 添加监听（支持逗号分隔多个包名 + 重复检测） */
+	private void addTargets() {
+		String pkgInput = etPkg.getText().toString().trim();
+		String durationStr = etDur.getText().toString().trim();
+		if (pkgInput.isEmpty() || durationStr.isEmpty()) {
+			toast("请输入包名和时长");
+			return;
+		}
+		long dur;
+		try { dur = Long.parseLong(durationStr); } catch (Throwable t) {
+			toast("请输入包名和时长");
+			return;
+		}
 		if (dur <= 0) dur = 500;
 		if (dur > 10000) dur = 10000;
 		LinkedHashMap<String, Long> m = MotorTargets.load(this);
-		m.put(pkg, dur);
-		MotorTargets.save(this, m);
-		if (MotorRootHelper.isRootMode(this)) MotorRootHelper.syncRootScripts(this);
-		refreshList();
-		toast("已添加到监听列表");
+		int added = 0;
+		for (String p : pkgInput.split(",")) {
+			String clean = p.trim();
+			if (clean.isEmpty()) continue;
+			if (m.containsKey(clean)) continue;
+			m.put(clean, dur);
+			added++;
+		}
+		if (added > 0) {
+			MotorTargets.save(this, m);
+			if (MotorRootHelper.isRootMode(this)) MotorRootHelper.syncRootScripts(this);
+			etPkg.setText("");
+			refreshList();
+			toast("成功添加 " + added + " 个应用");
+		} else {
+			toast("应用已在列表中");
+		}
 	}
 
 	private void removeTarget(final String pkg) {
 		UiDialog.confirm(this, "删除确认",
 				"确定要移除对 " + pkg + " 的监听吗？",
-				"删除", "取消", new Runnable() {
-					@Override
-					public void run() {
+				"移除", "取消", new Runnable() {
+					@Override public void run() {
 						LinkedHashMap<String, Long> m = MotorTargets.load(MotorActivity.this);
 						m.remove(pkg);
 						MotorTargets.save(MotorActivity.this, m);
 						if (MotorRootHelper.isRootMode(MotorActivity.this)) MotorRootHelper.syncRootScripts(MotorActivity.this);
 						refreshList();
+						toast("已移除");
 					}
 				});
 	}
 
+	/** 已添加目标列表（图标 + 应用名 + 包名 + 时长，点击删除） */
 	private void refreshList() {
 		listBox.removeAllViews();
 		Map<String, Long> m = MotorTargets.load(this);
@@ -245,21 +523,35 @@ public class MotorActivity extends Activity {
 			listBox.addView(tv);
 			return;
 		}
+		PackageManager pm = getPackageManager();
 		for (final Map.Entry<String, Long> e : m.entrySet()) {
-			TextView tv = new TextView(this);
-			tv.setText(e.getKey() + "   |   " + e.getValue() + " ms");
-			tv.setTextColor(text);
-			tv.setTextSize(14f);
-			tv.setPadding(20, 20, 20, 20);
-			tv.setBackground(UiTheme.card(this));
+			View row = getLayoutInflater().inflate(R.layout.item_target_app, listBox, false);
+			String pkg = e.getKey();
+			ImageView iv = (ImageView) row.findViewById(R.id.ivIcon);
+			TextView nm = (TextView) row.findViewById(R.id.tvAppName);
+			TextView pk = (TextView) row.findViewById(R.id.tvPkgInfo);
+			String label;
+			try {
+				ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+				iv.setImageDrawable(pm.getApplicationIcon(ai));
+				label = String.valueOf(pm.getApplicationLabel(ai));
+			} catch (Throwable t) {
+				iv.setImageResource(android.R.drawable.ic_dialog_alert);
+				label = "未知应用(未安装)";
+			}
+			nm.setText(label);
+			nm.setTextColor(text);
+			pk.setText(pkg + " (震动: " + e.getValue() + "ms)\n点击删除");
+			pk.setTextColor(sub);
+			row.setBackground(UiTheme.card(this));
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
 					LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
 			lp.topMargin = 8;
-			tv.setLayoutParams(lp);
-			tv.setOnClickListener(new View.OnClickListener() {
+			row.setLayoutParams(lp);
+			row.setOnClickListener(new View.OnClickListener() {
 				@Override public void onClick(View v) { removeTarget(e.getKey()); }
 			});
-			listBox.addView(tv);
+			listBox.addView(row);
 		}
 	}
 

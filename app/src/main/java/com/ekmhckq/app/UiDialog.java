@@ -147,6 +147,11 @@ public class UiDialog {
 	/** 标题 + 消息 + 取消/确定（圆角卡片，对齐「自定义背景图」弹窗样式） */
 	public static void confirm(Context c, String title, String message, String okText,
 							   String cancelText, final Runnable onOk) {
+		confirm(c, title, message, okText, cancelText, onOk, null);
+	}
+
+	public static void confirm(Context c, String title, String message, String okText,
+							   String cancelText, final Runnable onOk, final Runnable onCancel) {
 		final Activity a = (Activity) c;
 		final android.app.Dialog d = new android.app.Dialog(a);
 		d.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -168,6 +173,7 @@ public class UiDialog {
 			@Override
 			public void onClick(View x) {
 				d.dismiss();
+				if (onCancel != null) onCancel.run();
 			}
 		});
 
