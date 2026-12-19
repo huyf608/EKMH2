@@ -66,6 +66,11 @@ public class PatchManager {
 					JSONObject o = new JSONObject(read(f));
 					if (o.has("name")) p.name = o.optString("name", p.name);
 					if (o.has("desc")) p.desc = o.optString("desc", "");
+					// 未手动切换过时，用 JSON 的 enabled（默认 true）
+					p.enabled = c.getSharedPreferences(PREF, 0)
+							.getBoolean(f.getName(), o.optBoolean("enabled", true));
+					out.add(p);
+					continue;
 				} catch (Throwable ignored) { }
 				p.enabled = isEnabled(c, f.getName());
 				out.add(p);
@@ -120,6 +125,28 @@ public class PatchManager {
 					}
 					ed.apply();
 				}
+				// UI 覆盖（颜色/圆角）：ui: { "accent": "#FF8800", "card_radius": 24, ... }
+				JSONObject ui = o.optJSONObject("ui");
+				if (ui != null) {
+					SharedPreferences.Editor edUi = c.getSharedPreferences("ekmhckq", 0).edit();
+					java.util.Iterator<String> itUi = ui.keys();
+					while (itUi.hasNext()) {
+						String k = itUi.next();
+						edUi.putString("ui_override_" + k, ui.optString(k));
+					}
+					edUi.apply();
+				}
+				// 文字替换：texts: { "原文": "新文" }
+				JSONObject texts = o.optJSONObject("texts");
+				if (texts != null) {
+					c.getSharedPreferences("ekmhckq", 0).edit()
+							.putString("ui_text_overrides", texts.toString()).apply();
+				}
+				// 公告覆盖：notice: "文本"
+				if (o.has("notice")) {
+					c.getSharedPreferences("ekmhckq", 0).edit()
+							.putString("ui_notice_override", o.optString("notice", "")).apply();
+				}
 				// 2) 监听目标
 				JSONArray targets = o.optJSONArray("targets");
 				if (targets != null) {
@@ -157,8 +184,11 @@ public class PatchManager {
 			if (f.exists()) return f;
 			String s = "{\n"
 					+ "  \"name\": \"示例补丁\",\n"
-					+ "  \"desc\": \"改设置/监听目标；删除本行说明可自定义\",\n"
-					+ "  \"prefs\": { \"theme_color\": \"purple\", \"ui_style\": \"material\" },\n"
+					+ "  \"desc\": \"可改 设置 / UI颜色圆角 / 文字 / 公告 / 监听目标\",\n"
+					+ "  \"prefs\": { \"theme_color\": \"purple\", \"ui_style\": \"material\", \"motor_enabled\": true },\n"
+					+ "  \"ui\": { \"accent\": \"#FF8800\", \"bg\": \"#101014\", \"text\": \"#FFFFFF\", \"sub\": \"#9099A6\", \"card\": \"#1E1E24\", \"card_radius\": 24, \"button_radius\": 16 },\n"
+					+ "  \"texts\": { \"检查更新\": \"检测升级\" },\n"
+					+ "  \"notice\": \"这是由补丁覆盖的公告内容\",\n"
 					+ "  \"targets_replace\": false,\n"
 					+ "  \"targets\": [ { \"pkg\": \"com.example.app\", \"duration\": 600 } ]\n"
 					+ "}\n";

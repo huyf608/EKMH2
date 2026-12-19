@@ -9,6 +9,23 @@ public final class UiTheme {
 	private UiTheme() {
 	}
 
+	// ===== mod UI 覆盖（PatchManager 写入 ui_override_<key>） =====
+	private static String ovStr(Context c, String key) {
+		return c.getSharedPreferences("ekmhckq", 0).getString("ui_override_" + key, null);
+	}
+
+	private static Integer ovColor(Context c, String key) {
+		String s = ovStr(c, key);
+		if (s == null || s.isEmpty()) return null;
+		try { return android.graphics.Color.parseColor(s); } catch (Throwable t) { return null; }
+	}
+
+	private static float ovFloat(Context c, String key) {
+		String s = ovStr(c, key);
+		if (s == null || s.isEmpty()) return -1;
+		try { return Float.parseFloat(s); } catch (Throwable t) { return -1; }
+	}
+
 	/** 主题模式：0=跟随系统 1=浅色 2=深色 */
 	public static int themeMode(Context c) {
 		return c.getSharedPreferences("ekmhckq", 0).getInt("theme_mode", 0);
@@ -54,6 +71,8 @@ public final class UiTheme {
 
 	/** 强调色：优先用户选择的主题色，否则按风格 */
 	public static int accent(Context c) {
+		Integer ov = ovColor(c, "accent");
+		if (ov != null) return ov;
 		String tc = c.getSharedPreferences("ekmhckq", 0).getString("theme_color", "auto");
 		if ("green".equals(tc)) return 0xFF3DDC84;
 		if ("blue".equals(tc)) return 0xFF3482FF;
@@ -67,38 +86,64 @@ public final class UiTheme {
 	}
 
 	public static int bg(Context c) {
+		Integer ov = ovColor(c, "bg");
+		if (ov != null) return ov;
 		return dark(c) ? 0xFF0D0D11 : 0xFFF5F6F8;
 	}
 
 	public static int text(Context c) {
-		return dark(c) ? 0xFF8A8A96 : 0xFF1A1A1C;
+		Integer ov = ovColor(c, "text");
+		if (ov != null) return ov;
+		return dark(c) ? 0xFFF2F2F5 : 0xFF1A1A1C;
 	}
 
 	/** 按钮文字：比正文更亮，保证在深色卡片上可读 */
 	public static int buttonText(Context c) {
+		Integer ov = ovColor(c, "button_text");
+		if (ov != null) return ov;
 		return dark(c) ? 0xFFDCDCE4 : 0xFF1A1A1C;
 	}
 
 	public static int sub(Context c) {
+		Integer ov = ovColor(c, "sub");
+		if (ov != null) return ov;
 		return dark(c) ? 0xFF8A8A96 : 0xFF6E6E78;
 	}
 
 	/** 对话框/面板纯色背景（不透明） */
 	public static int card0(Context c) {
+		Integer ov = ovColor(c, "card0");
+		if (ov != null) return ov;
 		return dark(c) ? 0xFF141418 : 0xFFFFFFFF;
 	}
 
 	public static int cardColor(Context c) {
+		Integer ov = ovColor(c, "card");
+		if (ov != null) return ov;
 		return dark(c) ? 0x14FFFFFF : 0xFFFFFFFF;
 	}
 
 	public static int strokeColor(Context c) {
+		Integer ov = ovColor(c, "stroke");
+		if (ov != null) return ov;
 		return dark(c) ? 0x1FFFFFFF : 0xFFE6E8EE;
+	}
+
+	/** 卡片圆角（dp），可被 mod 的 ui.card_radius 覆盖 */
+	public static int cardRadius(Context c) {
+		float v = ovFloat(c, "card_radius");
+		return v >= 0 ? dp(c, (int) v) : dp(c, 18);
+	}
+
+	/** 按钮圆角（dp），可被 mod 的 ui.button_radius 覆盖 */
+	public static int buttonRadius(Context c) {
+		float v = ovFloat(c, "button_radius");
+		return v >= 0 ? dp(c, (int) v) : dp(c, 14);
 	}
 
 	public static GradientDrawable card(Context c) {
 		GradientDrawable g = new GradientDrawable();
-		g.setCornerRadius(dp(c, 18));
+		g.setCornerRadius(cardRadius(c));
 		g.setColor(cardColor(c));
 		g.setStroke(dp(c, 1), strokeColor(c));
 		return g;
@@ -106,7 +151,7 @@ public final class UiTheme {
 
 	public static GradientDrawable button(Context c) {
 		GradientDrawable g = new GradientDrawable();
-		g.setCornerRadius(dp(c, 14));
+		g.setCornerRadius(buttonRadius(c));
 		g.setColor(dark(c) ? 0x1AFFFFFF : 0xFFEDF0F5);
 		g.setStroke(dp(c, 1), strokeColor(c));
 		return g;

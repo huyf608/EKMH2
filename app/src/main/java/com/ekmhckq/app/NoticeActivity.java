@@ -29,6 +29,10 @@ public class NoticeActivity extends Activity {
 
 	private String readRaw() {
 		try {
+			String ov = getSharedPreferences("ekmhckq", 0).getString("ui_notice_override", null);
+			if (ov != null && !ov.isEmpty()) return ov;
+		} catch (Throwable ignored) { }
+		try {
 			InputStream in = getResources().openRawResource(R.raw.notice);
 			ByteArrayOutputStream bos = new ByteArrayOutputStream();
 			byte[] buf = new byte[4096];
