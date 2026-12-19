@@ -145,6 +145,9 @@ public class MotorActivity extends Activity {
 		if (!on) sb.append("未开启");
 		else if (connected) sb.append("已开启");
 		else sb.append("开关已打开，但底层服务未连接（空壳状态）—— 请去系统设置里关闭后重新开启");
+		boolean overlay = false;
+		try { overlay = Settings.canDrawOverlays(this); } catch (Throwable ignored) { }
+		sb.append("\n悬浮窗权限：").append(overlay ? "已授权" : "未授权（测试按钮需要，无障碍服务触发不需要）");
 		sb.append("\nRoot：").append(root ? "可用" : "不可用");
 		sb.append("  |  Root 动画触发：").append(rootMode ? "开启" : "关闭");
 		status.setText(sb.toString());
@@ -250,6 +253,17 @@ public class MotorActivity extends Activity {
 	}
 
 	private void testGlow() {
+		if (!Settings.canDrawOverlays(this)) {
+			try {
+				Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+						Uri.parse("package:" + getPackageName()));
+				startActivity(i);
+				toast("请授予悬浮窗权限后重试");
+			} catch (Throwable t) {
+				toast("请先授予悬浮窗权限");
+			}
+			return;
+		}
 		long dur = 800;
 		MotorEdgeGlow.show(this, dur);
 		try {
