@@ -19,10 +19,15 @@ public class MotorEdgeGlow {
 				try {
 					final WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
 					if (wm == null) return;
+					android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
+					int mw = dm.widthPixels, mh = dm.heightPixels;
+					float radius = Math.min(mw, mh) * 0.5f;   // 像素：中心到短边
 					GradientDrawable g = new GradientDrawable();
 					g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-					g.setColors(new int[]{0x00FF0000, 0xFFFF0000});
-					g.setGradientRadius(0.75f);
+					g.setGradientCenter(0.5f, 0.5f);
+					// 中心透明 → 边缘红色（红晕集中在屏幕边缘，不是全屏红）
+					g.setColors(new int[]{0x00FF0000, 0x00FF0000, 0x66FF0000, 0xFFFF0000});
+					g.setGradientRadius(radius);
 					final View v = new View(context);
 					v.setBackground(g);
 					final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
