@@ -174,6 +174,21 @@ public class MainActivity extends Activity {
 			TranslateHelper.log("主题设置行绑定异常: " + t);
 		}
 
+		// 更好的启动动画
+		try {
+			View rowMotor = findViewById(R.id.row_motor);
+			if (rowMotor != null) {
+				rowMotor.setBackground(UiTheme.card(this));
+				rowMotor.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						startActivity(new android.content.Intent(MainActivity.this, MotorActivity.class));
+					}
+				});
+			}
+		} catch (Throwable t) {
+			TranslateHelper.log("row_motor: " + t);
+		}
+
 		// UI 风格行：点击弹选择
 		try {
 			View rowUi = findViewById(R.id.row_ui_style);

@@ -6,6 +6,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="31" />
 
@@ -50,6 +55,28 @@
 
         <activity
             android:name=".ReaderActivity"
+            android:exported="false" />
+
+        <!-- 更好的启动动画（内嵌马达触发器） -->
+        <activity
+            android:name=".MotorActivity"
+            android:exported="false" />
+
+        <service
+            android:name=".MotorAccessibilityService"
+            android:exported="true"
+            android:label="更好的启动动画"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/motor_accessibility_config" />
+        </service>
+
+        <service
+            android:name=".MotorOverlayService"
             android:exported="false" />
     </application>
 
