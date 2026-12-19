@@ -124,6 +124,17 @@ public class MotorActivity extends Activity {
 		rootBtn.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { toggleRoot(); }
 		});
+		View stopBtn = findViewById(R.id.motor_stop);
+		if (stopBtn != null) {
+			styleButton(stopBtn);
+			stopBtn.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					MotorRootHelper.stopAll(MotorActivity.this);
+					toast("已停止 Root 守护和动画");
+					refreshStatus();
+				}
+			});
+		}
 		status.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				if (isAccessibilityEnabled() && !MotorAccessibilityService.connected) showFixDialog();

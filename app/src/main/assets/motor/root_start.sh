@@ -1,1 +1,1 @@
-LOCK=/data/local/tmp/motor_trigger_root.pid; OLD=$(cat $LOCK 2>/dev/null); [ -n "$OLD" ] && kill $OLD 2>/dev/null; nohup sh /data/data/com.ekmhckq.app/files/root_watch.sh >/dev/null 2>&1 & exit 0
+rm -f /data/data/com.ekmhckq.app/files/root_stop; ps -A -o PID,ARGS 2>/dev/null | grep '[c]om.ekmhckq.app/files/root_watch.sh' | while read pid rest; do kill $pid 2>/dev/null; done; nohup sh /data/data/com.ekmhckq.app/files/root_watch.sh >/dev/null 2>&1 & exit 0

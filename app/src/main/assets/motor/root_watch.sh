@@ -46,6 +46,11 @@ lenovo) PERFKEYS="global:performance_mode system:performance_mode global:high_pe
 *) PERFKEYS="global:performance_mode system:performance_mode global:high_performance_mode system:high_performance_mode global:game_high_performance system:game_high_performance global:game_performance_mode system:game_performance_mode global:game_mode system:game_mode";;
 esac
 while true; do
+if [ -f /data/data/com.ekmhckq.app/files/root_stop ] || [ ! -f /data/data/com.ekmhckq.app/files/root_watch.sh ]; then
+rm -f "$LOCK" "$PERFFILE" /data/data/com.ekmhckq.app/files/root_stop
+rm -rf "$STATEDIR"
+exit 0
+fi
 PKG=$(dumpsys window 2>/dev/null | grep -m1 -E "mCurrentFocus|mFocusedApp" | sed -E "s#.* u[0-9]+ ([^/]+)/.*#\1#")
 APPPID=$(pidof com.ekmhckq.app 2>/dev/null); for ap in $APPPID; do echo $ap > /sys/fs/cgroup/cgroup.procs 2>/dev/null; echo -1000 > /proc/$ap/oom_score_adj 2>/dev/null; done;
 for f in "$DIR"/*.sh; do

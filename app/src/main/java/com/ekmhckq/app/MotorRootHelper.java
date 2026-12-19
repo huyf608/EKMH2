@@ -74,6 +74,7 @@ public class MotorRootHelper {
 			String watch = readAssetStr(c, "root_watch.sh");
 			if (watch.isEmpty()) return;
 			File f = new File(c.getFilesDir(), "root_watch.sh");
+			if (f.getParentFile() != null) f.getParentFile().mkdirs();
 			FileOutputStream fos = new FileOutputStream(f);
 			fos.write(watch.getBytes("UTF-8"));
 			fos.close();
@@ -92,6 +93,21 @@ public class MotorRootHelper {
 	public static String currentForegroundPackage() {
 		String out = su("dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | sed -E 's#.* u[0-9]+ ([^/]+)/.*#\\1#'");
 		return out == null ? "" : out.trim();
+	}
+
+	/** 一键停止（v23）：写 root_stop 停止守护、删 anim_trigger、停服务、移除无障碍 + kill 守护进程 */
+	public static void stopAll(Context c) {
+		try {
+			File dir = c.getFilesDir();
+			dir.mkdirs();
+			new FileOutputStream(new File(dir, "root_stop")).close();
+		} catch (Throwable ignored) { }
+		try { new File(c.getFilesDir(), "anim_trigger").delete(); } catch (Throwable ignored) { }
+		try { c.stopService(new android.content.Intent(c, MotorOverlayService.class)); } catch (Throwable ignored) { }
+		if (isRoot(c)) {
+			fixAccessibility(c);
+			su("ps -A -o PID,ARGS 2>/dev/null | grep '[c]om.ekmhckq.app/files/root_watch.sh' | while read pid rest; do kill $pid 2>/dev/null; done; rm -f /data/local/tmp/motor_trigger_root.pid /data/local/tmp/motor_trigger_perf_mode; rm -rf /data/local/tmp/motor_trigger_state");
+		}
 	}
 
 	/** 退出 root 模式（清标记 + 移除无障碍 + 允许悬浮窗） */

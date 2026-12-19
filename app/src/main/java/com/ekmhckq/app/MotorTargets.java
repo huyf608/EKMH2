@@ -40,6 +40,7 @@ public class MotorTargets {
 	public static void save(Context c, Map<String, Long> m) {
 		try {
 			File f = new File(c.getFilesDir(), "targets.txt");
+			if (f.getParentFile() != null) f.getParentFile().mkdirs();
 			StringBuilder sb = new StringBuilder();
 			for (Map.Entry<String, Long> e : m.entrySet()) {
 				sb.append(e.getKey()).append('|').append(e.getValue()).append('\n');
