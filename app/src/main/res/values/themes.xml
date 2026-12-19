@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 深色弹窗 -->
+    <style name="Dialog.Dark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#3DDC84</item>
+        <item name="android:textColorPrimary">#F2F2F5</item>
+        <item name="android:textColorSecondary">#8A8A96</item>
+        <item name="android:windowBackground">#1E1E24</item>
+    </style>
+    <!-- 浅色弹窗 -->
+    <style name="Dialog.Light" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#3482FF</item>
+        <item name="android:textColorPrimary">#1A1A1C</item>
+        <item name="android:textColorSecondary">#6E6E78</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
     <!-- 默认主题：保持原有观感 -->
     <style name="Theme.MyApplication" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F5F6F8</item>
@@ -47,6 +61,7 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:alertDialogTheme">@style/Dialog.Light</item>
     </style>
 
     <style name="Theme.Video" parent="android:Theme.Material.NoActionBar">
