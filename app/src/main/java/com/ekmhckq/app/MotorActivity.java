@@ -166,7 +166,7 @@ public class MotorActivity extends Activity {
 				pkgs.add(ai.packageName);
 				names.add(label + "\n" + ai.packageName);
 			}
-			AlertDialog.Builder b = new AlertDialog.Builder(this);
+			AlertDialog.Builder b = UiDialog.builder(this);
 			b.setTitle("选择要监听的 App");
 			b.setItems(names.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
 				@Override public void onClick(DialogInterface d, int which) {
@@ -175,15 +175,7 @@ public class MotorActivity extends Activity {
 			});
 			b.setNegativeButton("取消", null);
 			AlertDialog dlg = b.create();
-			dlg.setOnShowListener(new DialogInterface.OnShowListener() {
-				@Override public void onShow(DialogInterface di) {
-					try {
-						dlg.getWindow().setBackgroundDrawable(
-								new android.graphics.drawable.ColorDrawable(UiTheme.card0(MotorActivity.this)));
-					} catch (Throwable ignored) { }
-				}
-			});
-			dlg.show();
+			UiDialog.show(dlg, this);
 		} catch (Throwable t) {
 			toast("无法获取应用列表");
 		}
@@ -205,7 +197,7 @@ public class MotorActivity extends Activity {
 	}
 
 	private void removeTarget(final String pkg) {
-		new AlertDialog.Builder(this)
+		final AlertDialog dlg = UiDialog.builder(this)
 				.setTitle("删除确认")
 				.setMessage("确定要移除对 " + pkg + " 的监听吗？")
 				.setPositiveButton("删除", new DialogInterface.OnClickListener() {
@@ -218,7 +210,8 @@ public class MotorActivity extends Activity {
 					}
 				})
 				.setNegativeButton("取消", null)
-				.show();
+				.create();
+		UiDialog.show(dlg, this);
 	}
 
 	private void refreshList() {

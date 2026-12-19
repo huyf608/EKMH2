@@ -228,7 +228,7 @@ public class MainActivity extends Activity {
 		// 翻译要用 Download 里的模型，需要「所有文件访问」权限
 		if (android.os.Build.VERSION.SDK_INT >= 30
 				&& !android.os.Environment.isExternalStorageManager()) {
-			new android.app.AlertDialog.Builder(this)
+			final android.app.AlertDialog permDlg = UiDialog.builder(this)
 					.setTitle("需要文件访问权限")
 					.setMessage("翻译功能要读取 Download 里的模型文件（.gguf）。\n\n点「去设置」后，请选择「允许管理所有文件」。")
 					.setPositiveButton("去设置", new android.content.DialogInterface.OnClickListener() {
@@ -248,7 +248,8 @@ public class MainActivity extends Activity {
 						}
 					})
 					.setNegativeButton("稍后", null)
-					.show();
+					.create();
+			UiDialog.show(permDlg, this);
 		}
 
 		tvBg = (TextView) findViewById(R.id.tv_bg);
@@ -433,7 +434,7 @@ public class MainActivity extends Activity {
 	private void showThemeDialog(final TextView labelTv) {
 		final String[] modes = {"跟随系统", "浅色", "深色"};
 		int cur = UiTheme.themeMode(this);
-		final android.app.AlertDialog dlg = new AlertDialog.Builder(this)
+		final android.app.AlertDialog dlg = UiDialog.builder(this)
 				.setTitle("主题模式")
 				.setSingleChoiceItems(modes, cur, new android.content.DialogInterface.OnClickListener() {
 					@Override
@@ -452,7 +453,7 @@ public class MainActivity extends Activity {
 				})
 				.setNegativeButton("取消", null)
 				.create();
-		applyDialogTheme(dlg);
+		UiDialog.apply(dlg, this);
 		dlg.show();
 	}
 
@@ -462,7 +463,7 @@ public class MainActivity extends Activity {
 		String cur = getSharedPreferences("ekmhckq", 0).getString("theme_color", "auto");
 		int idx = 0;
 		for (int i = 0; i < keys.length; i++) if (keys[i].equals(cur)) idx = i;
-		final android.app.AlertDialog dlg = new AlertDialog.Builder(this)
+		final android.app.AlertDialog dlg = UiDialog.builder(this)
 				.setTitle("主题色")
 				.setSingleChoiceItems(names, idx, new android.content.DialogInterface.OnClickListener() {
 					@Override
@@ -475,7 +476,7 @@ public class MainActivity extends Activity {
 				})
 				.setNegativeButton("取消", null)
 				.create();
-		applyDialogTheme(dlg);
+		UiDialog.apply(dlg, this);
 		dlg.show();
 	}
 
@@ -491,7 +492,7 @@ public class MainActivity extends Activity {
 		final String cur = getSharedPreferences("ekmhckq", 0).getString("ui_style", "default");
 		final String[] names = {"默认", "Miuix 风格（MIUI 蓝）", "Material 风格"};
 		int checked = "miuix".equals(cur) ? 1 : ("material".equals(cur) ? 2 : 0);
-		final android.app.AlertDialog dlg = new AlertDialog.Builder(this)
+		final android.app.AlertDialog dlg = UiDialog.builder(this)
 				.setTitle("UI 风格")
 				.setSingleChoiceItems(names, checked, new android.content.DialogInterface.OnClickListener() {
 					@Override
@@ -505,7 +506,7 @@ public class MainActivity extends Activity {
 				})
 				.setNegativeButton("取消", null)
 				.create();
-		applyDialogTheme(dlg);
+		UiDialog.apply(dlg, this);
 		dlg.show();
 	}
 

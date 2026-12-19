@@ -162,4 +162,56 @@ public class UiDialog {
 		}
 		d.show();
 	}
+
+	// ============ AlertDialog（系统弹窗）动态配色 ============
+
+	/** 按当前深/浅模式选择 Dialog 主题 */
+	public static android.app.AlertDialog.Builder builder(Context c) {
+		return new android.app.AlertDialog.Builder(c, UiTheme.dark(c) ? R.style.Dialog_Dark : R.style.Dialog_Light);
+	}
+
+	/** 在 show 之前调用：show 后自动给背景/文字/按钮上色 */
+	public static void apply(final android.app.AlertDialog d, final Context c) {
+		try {
+			d.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+				@Override
+				public void onShow(android.content.DialogInterface di) {
+					paint(d, c);
+				}
+			});
+		} catch (Throwable ignored) { }
+	}
+
+	public static void show(final android.app.AlertDialog d, final Context c) {
+		apply(d, c);
+		d.show();
+	}
+
+	public static void paint(android.app.AlertDialog d, Context c) {
+		try {
+			Window w = d.getWindow();
+			if (w == null) return;
+			w.setBackgroundDrawable(new ColorDrawable(UiTheme.card0(c)));
+			paintText(w.getDecorView(), UiTheme.text(c), UiTheme.sub(c));
+			android.widget.Button bp = d.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+			if (bp != null) bp.setTextColor(UiTheme.accent(c));
+			android.widget.Button bn = d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+			if (bn != null) bn.setTextColor(UiTheme.sub(c));
+			android.widget.Button bnu = d.getButton(android.app.AlertDialog.BUTTON_NEUTRAL);
+			if (bnu != null) bnu.setTextColor(UiTheme.sub(c));
+		} catch (Throwable ignored) { }
+	}
+
+	private static void paintText(View v, int main, int sub) {
+		if (v instanceof TextView) {
+			TextView tv = (TextView) v;
+			float sz = tv.getTextSize() / v.getResources().getDisplayMetrics().scaledDensity;
+			tv.setTextColor(sz >= 14.5f ? main : sub);
+			return;
+		}
+		if (v instanceof ViewGroup) {
+			ViewGroup g = (ViewGroup) v;
+			for (int i = 0; i < g.getChildCount(); i++) paintText(g.getChildAt(i), main, sub);
+		}
+	}
 }
