@@ -1,0 +1,18 @@
+[package]
+name = "rustzstd"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "rustzstd"
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.21"
+zstd = "0.13"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

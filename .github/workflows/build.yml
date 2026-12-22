@@ -26,6 +26,22 @@ jobs:
           sdkmanager "ndk;25.2.9519653" "cmake;3.22.1" > /dev/null 2>&1 || true
           echo "NDK: $ANDROID_NDK_HOME"
 
+      - name: 构建 Rust zstd
+        run: |
+          set -e
+          rustup target add aarch64-linux-android
+          NDK="${ANDROID_NDK_HOME:-$(ls -d ${ANDROID_HOME}/ndk/* 2>/dev/null | head -1)}"
+          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$TC/aarch64-linux-android33-clang"
+          export CXX_aarch64_linux_android="$TC/aarch64-linux-android33-clang++"
+          export AR_aarch64_linux_android="$TC/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/aarch64-linux-android33-clang"
+          cd app/src/main/rust
+          cargo build --release --target aarch64-linux-android
+          mkdir -p ../jniLibs/arm64-v8a
+          cp target/aarch64-linux-android/release/librustzstd.so ../jniLibs/arm64-v8a/
+          ls -l ../jniLibs/arm64-v8a/librustzstd.so
+
       - name: 构建 APK
         run: |
           chmod +x ./gradlew

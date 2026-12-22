@@ -324,6 +324,11 @@ public final class ArchiveImporter {
 
 	/** zstd 解压到文件 */
 	private static void unzstd(File src, File dst) throws Exception {
+		// Rust native zstd（librustzstd.so）；失败/未加载则回退 Java 实现
+		try {
+			long n = RustZstd.decompressFile(src.getAbsolutePath(), dst.getAbsolutePath());
+			if (n >= 0) return;
+		} catch (Throwable ignored) { }
 		InputStream raw = new BufferedInputStream(new FileInputStream(src));
 		java.io.OutputStream os = new java.io.BufferedOutputStream(
 				new FileOutputStream(dst), 1 << 18);
