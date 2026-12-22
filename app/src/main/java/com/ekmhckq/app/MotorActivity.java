@@ -45,7 +45,7 @@ import java.util.Map;
 /** 更好的启动动画（内嵌自「马达触发器」）：进入指定 App 时触发振动 + 边缘红晕动画 */
 public class MotorActivity extends Activity {
 
-	private EditText etPkg, etDur;
+	private EditText etPkg, etDur, etStrength;
 	private LinearLayout listBox;
 	private TextView status;
 	private Button rootBtn, accessBtn;
@@ -211,6 +211,8 @@ public class MotorActivity extends Activity {
 		else sb.append("开关已打开，但底层服务未连接（空壳状态）—— 请去系统设置里关闭后重新开启");
 		sb.append("\n悬浮窗权限：").append(overlay ? "已授权" : "未授权（测试按钮需要，无障碍服务触发不需要）");
 		sb.append("\n触发功能：").append(MotorRootHelper.isTriggerEnabled(this) ? "开启（动画/震动正常加载）" : "关闭（动画/震动拒绝加载）");
+		int amp = MotorRootHelper.getAmplitude(this);
+		sb.append("\n震动强度：").append(amp < 0 ? "系统默认" : String.valueOf(amp));
 		sb.append("\nRoot：").append(root ? "可用" : "不可用");
 		sb.append("  |  Root 动画触发：").append(rootMode ? "开启" : "关闭");
 		status.setText(sb.toString());
@@ -517,6 +519,9 @@ public class MotorActivity extends Activity {
 			MotorTargets.save(this, m);
 			if (MotorRootHelper.isRootMode(this)) MotorRootHelper.syncRootScripts(this);
 			etPkg.setText("");
+			// 每次保存（添加监听目标）后震动强度还原为默认
+			MotorRootHelper.resetAmplitude(this);
+			etStrength.setText("");
 			refreshList();
 			toast("成功添加 " + added + " 个应用");
 		} else {
@@ -585,6 +590,25 @@ public class MotorActivity extends Activity {
 		}
 	}
 
+	private void showStrength() {
+		if (etStrength == null) return;
+		int amp = MotorRootHelper.getAmplitude(this);
+		etStrength.setText(amp < 0 ? "" : String.valueOf(amp));
+	}
+
+	private void saveStrength() {
+		String st = etStrength.getText().toString().trim();
+		int amp = -1;
+		if (!st.isEmpty()) {
+			try { amp = Integer.parseInt(st); } catch (Throwable t) { amp = -1; }
+		}
+		if (amp > 255) amp = 255;
+		if (amp < 0) amp = -1;
+		MotorRootHelper.setAmplitude(this, amp);
+		toast(amp < 0 ? "震动强度已保存：系统默认" : ("震动强度已保存：" + amp));
+		refreshStatus();
+	}
+
 	private void testGlow() {
 		if (!MotorRootHelper.isTriggerEnabled(this)) {
 			toast("触发功能已关闭，动画/震动已拒绝");
@@ -611,7 +635,9 @@ public class MotorActivity extends Activity {
 			}
 			if (v == null) v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
 			if (v != null && v.hasVibrator()) {
-				v.vibrate(VibrationEffect.createOneShot(dur, VibrationEffect.DEFAULT_AMPLITUDE));
+				int amp = MotorRootHelper.getAmplitude(this);
+				v.vibrate(VibrationEffect.createOneShot(dur,
+						amp < 0 ? VibrationEffect.DEFAULT_AMPLITUDE : amp));
 			}
 		} catch (Throwable ignored) { }
 	}

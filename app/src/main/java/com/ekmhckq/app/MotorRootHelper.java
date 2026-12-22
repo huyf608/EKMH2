@@ -52,7 +52,27 @@ public class MotorRootHelper {
 		return c.getSharedPreferences("ekmhckq", 0).getBoolean("motor_enabled", true);
 	}
 
-	/** 把总开关同步到 files/motor_enabled（"1"/"0"），root 守护脚本每轮读取 */
+	/** 震动强度：0-255；-1 = 系统默认 */
+	public static int getAmplitude(Context c) {
+		int v = c.getSharedPreferences("ekmhckq", 0).getInt("motor_amplitude", -1);
+		if (v < 0) return -1;
+		if (v > 255) v = 255;
+		return v;
+	}
+
+	public static void setAmplitude(Context c, int amp) {
+		if (amp < 0) amp = -1;
+		if (amp > 255) amp = 255;
+		c.getSharedPreferences("ekmhckq", 0).edit().putInt("motor_amplitude", amp).apply();
+		syncEnabledFlag(c);
+	}
+
+	/** 保存/添加目标后：震动强度还原为默认 */
+	public static void resetAmplitude(Context c) {
+		setAmplitude(c, -1);
+	}
+
+	/** 把总开关同步到 files/motor_enabled（"1"/"0"），root 守护脚本每轮读取；同时写 motor_amplitude */
 	public static void syncEnabledFlag(Context c) {
 		try {
 			java.io.File dir = c.getFilesDir();
@@ -61,6 +81,11 @@ public class MotorRootHelper {
 			java.io.FileWriter fw = new java.io.FileWriter(f, false);
 			fw.write(isTriggerEnabled(c) ? "1" : "0");
 			fw.close();
+			int amp = getAmplitude(c);
+			java.io.File fa = new java.io.File(c.getFilesDir(), "motor_amplitude");
+			java.io.FileWriter fwa = new java.io.FileWriter(fa, false);
+			fwa.write(String.valueOf(amp < 0 ? 255 : amp));
+			fwa.close();
 		} catch (Throwable ignored) { }
 	}
 

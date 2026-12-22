@@ -100,7 +100,8 @@ public class MotorAccessibilityService extends AccessibilityService {
 			if (v == null) v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
 			if (v == null || !v.hasVibrator()) return;
 			long d = Math.max(50, dur);
-			v.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE));
+			int amp = MotorRootHelper.getAmplitude(this);
+			v.vibrate(VibrationEffect.createOneShot(d, amp < 0 ? VibrationEffect.DEFAULT_AMPLITUDE : amp));
 		} catch (Throwable ignored) { }
 	}
 

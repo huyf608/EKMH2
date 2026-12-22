@@ -106,6 +106,29 @@
                 android:textColorHint="#8A8A96"
                 android:textSize="14sp" />
 
+            <TextView
+                android:id="@+id/motor_strength_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="震动强度（0-255，留空=默认）"
+                android:textSize="14sp" />
+
+            <EditText
+                android:id="@+id/motor_strength"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="number"
+                android:hint="留空 = 系统默认"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/motor_strength_save"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="保存震动强度" />
+
             <Button
                 android:id="@+id/motor_add"
                 android:layout_width="match_parent"
