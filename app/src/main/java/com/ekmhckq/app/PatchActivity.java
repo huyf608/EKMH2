@@ -82,14 +82,14 @@ public class PatchActivity extends Activity {
 			nm.setText(p.name);
 			nm.setTextColor(text);
 			TextView desc = (TextView) row.findViewById(R.id.tv_patch_desc);
-			desc.setText(p.file.getName() + (p.desc.isEmpty() ? "" : "\n" + p.desc));
+			desc.setText((p.builtin ? "内置" : p.file.getName()) + (p.desc.isEmpty() ? "" : "\n" + p.desc));
 			desc.setTextColor(sub);
 			final CheckBox cb = (CheckBox) row.findViewById(R.id.cb_patch_enable);
 			cb.setChecked(p.enabled);
 			cb.setOnClickListener(new View.OnClickListener() {
 				@Override public void onClick(View v) {
-					PatchManager.setEnabled(PatchActivity.this, p.file.getName(), cb.isChecked());
-					if (cb.isChecked()) PatchManager.resetApplied(PatchActivity.this, p.file.getName());
+					PatchManager.setEnabled(PatchActivity.this, p.key, cb.isChecked());
+					if (cb.isChecked()) PatchManager.resetApplied(PatchActivity.this, p.key);
 					toast(cb.isChecked() ? "已启用，重启 App 后生效" : "已停用，重启 App 后生效");
 				}
 			});

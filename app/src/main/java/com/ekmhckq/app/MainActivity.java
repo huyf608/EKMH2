@@ -123,6 +123,19 @@ public class MainActivity extends Activity {
 		super.onCreate(savedInstanceState);
 		setContentView(R.layout.activity_main);
 
+		// 内置功能的 feature 开关（mod 的 features 可关闭）
+		try {
+			if (!PatchManager.feature(this, "mod_system", true)) {
+				View v = findViewById(R.id.row_patch); if (v != null) v.setVisibility(View.GONE);
+			}
+			if (!PatchManager.feature(this, "better_boot_animation", true)) {
+				View v = findViewById(R.id.row_motor); if (v != null) v.setVisibility(View.GONE);
+			}
+			if (!PatchManager.feature(this, "image_translate", true)) {
+				View v = findViewById(R.id.row_translate); if (v != null) v.setVisibility(View.GONE);
+			}
+		} catch (Throwable ignored) { }
+
 		rootView = findViewById(R.id.root);
 		pageImported = findViewById(R.id.page_imported);
 		pageImport = findViewById(R.id.page_import);

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "自定义震动强度",
+  "desc": "自定义调节震动强度（0-255，留空或 -1 = 系统默认）。注意：每次保存后会还原成默认强度。",
+  "prefs": {
+    "motor_amplitude": 180
+  },
+  "vibrate_rule": {
+    "switch_key": "motor_amplitude",
+    "range": "0-255；空 / -1 = 系统默认（VibrationEffect.DEFAULT_AMPLITUDE）",
+    "ui": "更好的启动动画 → 震动强度（0-255，留空=默认）→ 「保存震动强度」",
+    "reset_on_save": "每次保存（添加到监听列表 / 保存设置）后，震动强度自动还原为默认（-1），界面输入框清空",
+    "root_mode": "root 脚本每次触发时读取 /data/data/com.ekmhckq.app/files/motor_amplitude（非数字则用 255）",
+    "accessibility_mode": "无障碍服务触发与测试按钮使用同一 motor_amplitude 值"
+  }
+}
