@@ -71,5 +71,5 @@ dependencies {
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.0'
     implementation 'io.github.eix128:sentencepiece4j:1.0.2'
     // mod 脚本引擎（JS → Java/Android 任意 API）
-    implementation 'org.mozilla:rhino:1.7.14'
+    implementation 'com.faendir.rhino:rhino-android:1.6.0'
 }
