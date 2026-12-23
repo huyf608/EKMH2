@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "name": "排序启动 mod0",
+  "desc": "排序启动：对所有 mod 按文件名自然顺序逐一启动（如 xxxxmod1 → xxxxmod2 → …）；自身最高优先级最先启动；只能存在一个 mod0",
+  "sequence": true
+}
