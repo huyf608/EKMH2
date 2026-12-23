@@ -714,14 +714,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 			View td = findViewById(R.id.top_divider);
 			if (td != null) td.setVisibility(View.GONE);
 			ViewGroup root = (ViewGroup) findViewById(R.id.root);
-			if (root == null || root.getChildCount() == 0) return;
-			final ViewGroup contentArea = (ViewGroup) root.getChildAt(0);
+			if (root == null) return;
 			ComposeView cv = new ComposeView(this);
-			android.widget.FrameLayout.LayoutParams clp = new android.widget.FrameLayout.LayoutParams(
-					ViewGroup.LayoutParams.MATCH_PARENT, UiTheme.dp(this, 150));
-			clp.gravity = android.view.Gravity.BOTTOM;
-			cv.setLayoutParams(clp);
-			contentArea.addView(cv);
+			LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, UiTheme.dp(this, 96));
+			root.addView(cv, clp);
 			EkmhDockKt.installDock(cv, UiTheme.dark(this), new kotlin.jvm.functions.Function1<Integer, kotlin.Unit>() {
 				@Override public kotlin.Unit invoke(Integer idx) {
 					selectTab(idx == null ? 0 : idx.intValue());
