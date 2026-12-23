@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import androidx.compose.ui.platform.ComposeView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -36,7 +37,7 @@ import java.util.concurrent.Executors;
 /**
  * 主界面：底部两个 Tab —— 已导入 / 导入。
  */
-public class MainActivity extends Activity {
+public class MainActivity extends androidx.activity.ComponentActivity {
 
 	private static final int REQ_PICK = 1001;
 	private static final int REQ_BG = 1002;
@@ -705,7 +706,33 @@ public class MainActivity extends Activity {
 		}
 	}
 
+	private void setupComposeDock() {
+		try {
+			View nav = findViewById(R.id.nav_bar);
+			if (nav != null) nav.setVisibility(View.GONE);
+			View td = findViewById(R.id.top_divider);
+			if (td != null) td.setVisibility(View.GONE);
+			ViewGroup root = (ViewGroup) findViewById(R.id.root);
+			if (root == null || root.getChildCount() == 0) return;
+			final ViewGroup contentArea = (ViewGroup) root.getChildAt(0);
+			ComposeView cv = new ComposeView(this);
+			cv.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			contentArea.addView(cv);
+			EkmhDockKt.installDock(cv, null, new kotlin.jvm.functions.Function1<Integer, kotlin.Unit>() {
+				@Override public kotlin.Unit invoke(Integer idx) {
+					selectTab(idx == null ? 0 : idx.intValue());
+					return kotlin.Unit.INSTANCE;
+				}
+			});
+			EkmhDockState.INSTANCE.setSelected(currentTab);
+		} catch (Throwable t) {
+			TranslateHelper.log("setupComposeDock: " + t);
+		}
+	}
+
 	private void selectTab(int which) {
+		try { EkmhDockState.INSTANCE.setSelected(which); } catch (Throwable ignored) { }
 		currentTab = which;
 		pageImported.setVisibility(which == 0 ? View.VISIBLE : View.GONE);
 		pageBook.setVisibility(which == 1 ? View.VISIBLE : View.GONE);
