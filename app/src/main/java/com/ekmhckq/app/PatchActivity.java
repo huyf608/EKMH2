@@ -34,7 +34,7 @@ public class PatchActivity extends Activity {
 		((TextView) findViewById(R.id.patch_desc)).setTextColor(sub);
 		pathTv = (TextView) findViewById(R.id.patch_path);
 		pathTv.setTextColor(sub);
-		pathTv.setText("目录：" + PatchManager.DIR);
+		pathTv.setText("目录：" + PatchManager.getDir(this));
 		listBox = (LinearLayout) findViewById(R.id.patch_list);
 
 		final TextView fixBtn = (TextView) findViewById(R.id.patch_fix);
@@ -48,6 +48,15 @@ public class PatchActivity extends Activity {
 			});
 			fixBtn.setVisibility(getSharedPreferences("ekmhckq", 0)
 					.getBoolean("patch_fix_unlocked", false) ? View.VISIBLE : View.GONE);
+		}
+
+		TextView importBtn = (TextView) findViewById(R.id.patch_import);
+		if (importBtn != null) {
+			importBtn.setTextColor(UiTheme.buttonText(this));
+			importBtn.setBackground(UiTheme.button(this));
+			importBtn.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) { pickImportFile(); }
+			});
 		}
 
 		TextView refresh = (TextView) findViewById(R.id.patch_refresh);
@@ -70,6 +79,61 @@ public class PatchActivity extends Activity {
 
 		refresh();
 		UiTheme.applySystemBars(this);
+	}
+
+	private void pickImportFile() {
+		try {
+			android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+			i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+			i.setType("*/*");
+			startActivityForResult(i, 1001);
+		} catch (Throwable t) {
+			toast("无法打开文件选择器");
+		}
+	}
+
+	@Override
+	protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+		super.onActivityResult(requestCode, resultCode, data);
+		if (requestCode == 1001 && resultCode == RESULT_OK && data != null && data.getData() != null) {
+			importFrom(data.getData());
+		}
+	}
+
+	private void importFrom(android.net.Uri uri) {
+		try {
+			String name = "imported.json";
+			try {
+				android.database.Cursor cur = getContentResolver().query(uri, null, null, null, null);
+				if (cur != null) {
+					if (cur.moveToFirst()) {
+						int idx = cur.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+						if (idx >= 0) {
+							String n = cur.getString(idx);
+							if (n != null && n.toLowerCase().endsWith(".json")) name = n;
+						}
+					}
+					cur.close();
+				}
+			} catch (Throwable ignored) { }
+			java.io.InputStream in = getContentResolver().openInputStream(uri);
+			java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+			byte[] buf = new byte[8192];
+			int n;
+			while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+			in.close();
+			String text = new String(bos.toByteArray(), "UTF-8");
+			try { new org.json.JSONObject(text); } catch (Throwable t) { toast("不是有效的 JSON 文件"); return; }
+			java.io.File dir = PatchManager.dir(this);
+			java.io.File out = new java.io.File(dir, name);
+			java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+			fos.write(bos.toByteArray());
+			fos.close();
+			toast("已导入：" + name + "（重启 App 后生效）");
+			refresh();
+		} catch (Throwable t) {
+			toast("导入失败：" + t);
+		}
 	}
 
 	private void toast(String s) {

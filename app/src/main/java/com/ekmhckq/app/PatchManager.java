@@ -36,6 +36,13 @@ public class PatchManager {
 	public static final String DIR = "/sdcard/Download/DSH-Go/EKMHCKQ-patches";
 	private static final String PREF = "ekmhckq_patch";
 
+	/** 当前 Mod 读取目录：由用户指定（pref patch_dir），未指定则用默认目录 */
+	public static String getDir(Context c) {
+		String d = c.getSharedPreferences("ekmhckq", 0).getString("patch_dir", null);
+		if (d == null || d.trim().isEmpty()) d = DIR;
+		return d.trim();
+	}
+
 	public static class Patch {
 		public File file;      // null = 内置
 		public String asset;   // 内置文件名（assets/patches 下）
@@ -46,8 +53,8 @@ public class PatchManager {
 		public boolean builtin;
 	}
 
-	public static File dir() {
-		File d = new File(DIR);
+	public static File dir(Context c) {
+		File d = new File(getDir(c));
 		if (!d.exists()) d.mkdirs();
 		return d;
 	}
@@ -105,7 +112,7 @@ public class PatchManager {
 		} catch (Throwable ignored) { }
 		// 2) 外部补丁目录
 		try {
-			File d = dir();
+			File d = dir(c);
 			File[] fs = d.listFiles();
 			if (fs != null) {
 				java.util.Arrays.sort(fs, new java.util.Comparator<File>() {
@@ -147,6 +154,23 @@ public class PatchManager {
 	/** mod 功能开关：feature_<name>（默认值由调用方给） */
 	public static boolean feature(Context c, String name, boolean def) {
 		return c.getSharedPreferences("ekmhckq", 0).getBoolean("feature_" + name, def);
+	}
+
+	/** 收集启用补丁里声明的动态设置项（settings_items） */
+	public static JSONArray settingsItems(Context c) {
+		JSONArray all = new JSONArray();
+		List<Patch> patches = list(c);
+		for (Patch p : patches) {
+			if (!p.enabled) continue;
+			try {
+				JSONObject o = new JSONObject(content(c, p));
+				JSONArray arr = o.optJSONArray("settings_items");
+				if (arr != null) {
+					for (int i = 0; i < arr.length(); i++) all.put(arr.get(i));
+				}
+			} catch (Throwable ignored) { }
+		}
+		return all;
 	}
 
 	private static String read(File f) {
@@ -270,7 +294,7 @@ public class PatchManager {
 	/** 生成一个示例补丁模板 */
 	public static File writeTemplate(Context c) {
 		try {
-			File d = dir();
+			File d = dir(c);
 			File f = new File(d, "example.json");
 			if (f.exists()) return f;
 			String s = "{\n"

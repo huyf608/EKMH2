@@ -401,7 +401,68 @@ public class MainActivity extends Activity {
 
 		loadImages();
 		checkUpdateSilently();
+		addModSettingsRows();
 		applyTheme();
+	}
+
+	/** Mod 动态设置项（settings_items）：点击输入，保存到 pref；同步主题 UI */
+	private void addModSettingsRows() {
+		try {
+			org.json.JSONArray items = PatchManager.settingsItems(this);
+			if (items == null || items.length() == 0) return;
+			ViewGroup ps = (ViewGroup) pageSettings;
+			if (ps == null) return;
+			for (int i = 0; i < items.length(); i++) {
+				final org.json.JSONObject it = items.optJSONObject(i);
+				if (it == null) continue;
+				final String title = it.optString("title", "").trim();
+				final String desc = it.optString("desc", "");
+				final String pref = it.optString("pref", "").trim();
+				final String def = it.optString("default", "");
+				if (title.isEmpty() || pref.isEmpty()) continue;
+
+				LinearLayout row = new LinearLayout(this);
+				row.setOrientation(LinearLayout.VERTICAL);
+				int pad = UiTheme.dp(this, 16);
+				row.setPadding(pad, pad, pad, pad);
+				row.setBackground(UiTheme.card(this));
+				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+						LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+				lp.topMargin = UiTheme.dp(this, 10);
+				row.setLayoutParams(lp);
+
+				TextView tv = new TextView(this);
+				tv.setText(title);
+				tv.setTextSize(15);
+				tv.setTextColor(UiTheme.text(this));
+				row.addView(tv);
+
+				final TextView val = new TextView(this);
+				val.setTextSize(12);
+				val.setTextColor(UiTheme.sub(this));
+				String cur = getSharedPreferences("ekmhckq", 0).getString(pref, def);
+				val.setText("当前：" + cur);
+				row.addView(val);
+
+				row.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) {
+						String curV = getSharedPreferences("ekmhckq", 0).getString(pref, def);
+						UiDialog.input(MainActivity.this, title,
+								desc.isEmpty() ? "请输入" : desc, curV, "保存",
+								new UiDialog.OnText() {
+									@Override public void onText(String text) {
+										getSharedPreferences("ekmhckq", 0).edit()
+												.putString(pref, text).apply();
+										val.setText("当前：" + text);
+									}
+								});
+					}
+				});
+				ps.addView(row);
+			}
+		} catch (Throwable t) {
+			TranslateHelper.log("addModSettingsRows: " + t);
+		}
 	}
 
 	/** UI 风格选择：默认 / Miuix / Material */
