@@ -110,7 +110,7 @@ public class PatchActivity extends Activity {
 						int idx = cur.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
 						if (idx >= 0) {
 							String n = cur.getString(idx);
-							if (n != null && n.toLowerCase().endsWith(".json")) name = n;
+							if (n != null && (n.toLowerCase().endsWith(".json") || n.toLowerCase().endsWith(".zip"))) name = n;
 						}
 					}
 					cur.close();
@@ -123,7 +123,24 @@ public class PatchActivity extends Activity {
 			while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
 			in.close();
 			String text = new String(bos.toByteArray(), "UTF-8");
-			try { new org.json.JSONObject(text); } catch (Throwable t) { toast("不是有效的 JSON 文件"); return; }
+			boolean valid = false;
+			if (name.toLowerCase().endsWith(".zip")) {
+				try {
+					java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(
+							new java.io.ByteArrayInputStream(bos.toByteArray()));
+					java.util.zip.ZipEntry ze;
+					while ((ze = zis.getNextEntry()) != null) {
+						if (!ze.isDirectory() && ze.getName().toLowerCase().endsWith(".json")) {
+							valid = true;
+							break;
+						}
+					}
+					zis.close();
+				} catch (Throwable t) { valid = false; }
+			} else {
+				try { new org.json.JSONObject(text); valid = true; } catch (Throwable t) { valid = false; }
+			}
+			if (!valid) { toast("不是有效的 JSON 或 ZIP Mod 文件"); return; }
 			java.io.File dir = PatchManager.dir(this);
 			java.io.File out = new java.io.File(dir, name);
 			java.io.FileOutputStream fos = new java.io.FileOutputStream(out);

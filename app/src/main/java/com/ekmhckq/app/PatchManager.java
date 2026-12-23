@@ -51,6 +51,7 @@ public class PatchManager {
 		public String desc;
 		public boolean enabled;
 		public boolean builtin;
+		public boolean isZip;
 	}
 
 	public static File dir(Context c) {
@@ -74,25 +75,108 @@ public class PatchManager {
 	}
 
 	private static String content(Context c, Patch p) {
+		if (p.isZip) {
+			try {
+				java.io.InputStream in = p.builtin ? c.getAssets().open("patches/" + p.asset)
+						: new java.io.FileInputStream(p.file);
+				String s = readZipConfig(in);
+				return s == null ? "" : s;
+			} catch (Throwable t) {
+				return "";
+			}
+		}
 		if (p.builtin) return readAsset(c, "patches/" + p.asset);
 		return read(p.file);
+	}
+
+	/** 从 zip 流读 mod.json（或根目录第一个 .json） */
+	private static String readZipConfig(java.io.InputStream in) {
+		try {
+			java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(in);
+			java.util.zip.ZipEntry e;
+			String fallback = null;
+			while ((e = zis.getNextEntry()) != null) {
+				if (e.isDirectory()) continue;
+				String n = e.getName();
+				if (!n.toLowerCase().endsWith(".json")) continue;
+				java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+				byte[] buf = new byte[4096];
+				int k;
+				while ((k = zis.read(buf)) > 0) bos.write(buf, 0, k);
+				String s = new String(bos.toByteArray(), "UTF-8");
+				if (n.equalsIgnoreCase("mod.json") || n.equalsIgnoreCase("patch.json")) {
+					zis.close();
+					return s;
+				}
+				if (fallback == null && n.indexOf('/') < 0 && n.indexOf('\\') < 0) fallback = s;
+			}
+			zis.close();
+			return fallback;
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	/** 解压 zip mod 的全部文件到 files/mods/<name>/ */
+	private static void extractZipMod(Context c, Patch p) {
+		try {
+			String base = p.key.replace("builtin:", "").replace(".zip", "");
+			base = base.replaceAll("[^A-Za-z0-9._-]", "_");
+			File dir = new File(c.getFilesDir(), "mods/" + base);
+			dir.mkdirs();
+			java.io.InputStream in = p.builtin ? c.getAssets().open("patches/" + p.asset)
+					: new java.io.FileInputStream(p.file);
+			java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(in);
+			java.util.zip.ZipEntry e;
+			byte[] buf = new byte[4096];
+			while ((e = zis.getNextEntry()) != null) {
+				String n = e.getName();
+				if (n.contains("..")) continue;
+				File out = new File(dir, n);
+				if (e.isDirectory()) { out.mkdirs(); continue; }
+				if (out.getParentFile() != null) out.getParentFile().mkdirs();
+				java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+				int k;
+				while ((k = zis.read(buf)) > 0) fos.write(buf, 0, k);
+				fos.close();
+			}
+			zis.close();
+		} catch (Throwable ignored) { }
+	}
+
+	/** zip mod 解压目录 */
+	public static String modDir(Context c, String key) {
+		String base = key.replace("builtin:", "").replace(".zip", "");
+		base = base.replaceAll("[^A-Za-z0-9._-]", "_");
+		return new File(c.getFilesDir(), "mods/" + base).getAbsolutePath();
 	}
 
 	public static List<Patch> list(Context c) {
 		List<Patch> out = new ArrayList<Patch>();
 		HashSet<String> seen = new HashSet<String>();
-		// 1) 内置补丁（assets/patches）
+		// 1) 内置补丁（assets/patches）：.json 或 .zip
 		try {
 			String[] arr = c.getAssets().list("patches");
 			if (arr != null) {
 				java.util.Arrays.sort(arr, String.CASE_INSENSITIVE_ORDER);
 				for (String n : arr) {
-					if (!n.toLowerCase().endsWith(".json")) continue;
-					String txt = readAsset(c, "patches/" + n);
-					if (txt.isEmpty()) continue;
+					boolean zip = n.toLowerCase().endsWith(".zip");
+					boolean js = n.toLowerCase().endsWith(".json");
+					if (!zip && !js) continue;
+					String txt = "";
+					try {
+						if (zip) {
+							java.io.InputStream in = c.getAssets().open("patches/" + n);
+							txt = readZipConfig(in);
+						} else {
+							txt = readAsset(c, "patches/" + n);
+						}
+					} catch (Throwable ignored) { }
+					if (txt == null || txt.isEmpty()) continue;
 					Patch p = new Patch();
 					p.builtin = true;
 					p.asset = n;
+					p.isZip = zip;
 					p.key = "builtin:" + n;
 					p.name = n;
 					p.desc = "";
@@ -110,7 +194,7 @@ public class PatchManager {
 				}
 			}
 		} catch (Throwable ignored) { }
-		// 2) 外部补丁目录
+		// 2) 外部补丁目录：.json 或 .zip
 		try {
 			File d = dir(c);
 			File[] fs = d.listFiles();
@@ -121,16 +205,30 @@ public class PatchManager {
 					}
 				});
 				for (File f : fs) {
-					if (!f.isFile() || !f.getName().toLowerCase().endsWith(".json")) continue;
-					if (seen.contains(f.getName().toLowerCase())) continue;   // 已由内置同名提供
+					if (!f.isFile()) continue;
+					String nm = f.getName().toLowerCase();
+					boolean zip = nm.endsWith(".zip");
+					boolean js = nm.endsWith(".json");
+					if (!zip && !js) continue;
+					if (seen.contains(f.getName().toLowerCase())) continue;
+					String txt;
+					if (zip) {
+						try {
+							txt = readZipConfig(new java.io.FileInputStream(f));
+						} catch (Throwable t) { txt = null; }
+					} else {
+						txt = read(f);
+					}
+					if (txt == null || txt.isEmpty()) continue;
 					Patch p = new Patch();
 					p.file = f;
+					p.isZip = zip;
 					p.key = f.getName();
 					p.name = f.getName();
 					p.desc = "";
 					p.enabled = isEnabled(c, p.key);
 					try {
-						JSONObject o = new JSONObject(read(f));
+						JSONObject o = new JSONObject(txt);
 						if (o.has("name")) p.name = o.optString("name", p.name);
 						if (o.has("desc")) p.desc = o.optString("desc", "");
 						p.enabled = c.getSharedPreferences(PREF, 0)
@@ -281,6 +379,7 @@ public class PatchManager {
 
 				// 记录已应用哈希
 				c.getSharedPreferences(PREF, 0).edit().putString(hk, h).apply();
+				if (p.isZip) extractZipMod(c, p);
 				try { MotorRootHelper.syncEnabledFlag(c); } catch (Throwable ignored) { }
 			} catch (Throwable ignored) { }
 		}
