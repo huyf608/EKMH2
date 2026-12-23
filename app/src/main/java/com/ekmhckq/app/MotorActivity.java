@@ -142,11 +142,11 @@ public class MotorActivity extends Activity {
 				getSharedPreferences("ekmhckq", 0).edit().putBoolean("motor_enabled", checked).apply();
 				MotorRootHelper.syncEnabledFlag(MotorActivity.this);
 				if (checked) {
-					// 开启：恢复触发（有 root 会静默开无障碍；无 root 显示无障碍按钮）
+					// 开启：恢复触发（之前是 root 模式则重启守护；否则有 root 静默开无障碍 / 无 root 显示按钮）
 					toast("触发功能已开启：动画与震动正常加载");
 					refreshStatus();
 					playModeSwitchAnim();
-					checkAndActivateRootMode();
+					resumeAfterStop();
 				} else {
 					// 关闭 = 原「一键停止」：停 root 守护 / 停悬浮窗服务 / 移除无障碍
 					MotorRootHelper.stopAll(MotorActivity.this);
@@ -666,19 +666,7 @@ public class MotorActivity extends Activity {
 		}
 		long dur = 800;
 		MotorEdgeGlow.show(this, dur);
-		try {
-			Vibrator v = null;
-			if (Build.VERSION.SDK_INT >= 31) {
-				VibratorManager vm = (VibratorManager) getSystemService(VIBRATOR_MANAGER_SERVICE);
-				if (vm != null) v = vm.getDefaultVibrator();
-			}
-			if (v == null) v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
-			if (v != null && v.hasVibrator()) {
-				int amp = MotorRootHelper.getAmplitude(this);
-				v.vibrate(VibrationEffect.createOneShot(dur,
-						amp < 0 ? VibrationEffect.DEFAULT_AMPLITUDE : amp));
-			}
-		} catch (Throwable ignored) { }
+		MotorVibrator.vibrate(this, dur, MotorRootHelper.getAmplitude(this));
 	}
 
 	private void toggleRoot() {
@@ -690,13 +678,38 @@ public class MotorActivity extends Activity {
 			MotorRootHelper.syncRootScripts(this);
 			MotorRootHelper.enableAnimationAccessibility(this);
 			MotorRootHelper.startRootDaemon(this);
+			getSharedPreferences("ekmhckq", 0).edit().putBoolean("motor_root_mode_on", true).apply();
 			toast("Root 模式动画触发已开启");
 		} else {
 			MotorRootHelper.clearRootMarker(this);
+			getSharedPreferences("ekmhckq", 0).edit().putBoolean("motor_root_mode_on", false).apply();
 			toast("Root 模式动画触发已关闭");
 		}
 		refreshStatus();
 		playModeSwitchAnim();
+	}
+
+	/** 触发功能重新开启：恢复之前模式（有 root 默认恢复 root 模式；否则走无障碍） */
+	private void resumeAfterStop() {
+		new Thread(new Runnable() {
+			@Override public void run() {
+				final boolean hasRoot = MotorRootHelper.isRoot(MotorActivity.this);
+				// 默认：有 root 就恢复 root 模式（用户手动关闭过 root 模式的按 pref=false 处理）
+				final boolean wasRootMode = getSharedPreferences("ekmhckq", 0)
+						.getBoolean("motor_root_mode_on", true);
+				if (hasRoot && wasRootMode) {
+					MotorRootHelper.syncRootScripts(MotorActivity.this);
+					MotorRootHelper.enableAnimationAccessibility(MotorActivity.this);
+					MotorRootHelper.startRootDaemon(MotorActivity.this);
+				}
+				runOnUiThread(new Runnable() {
+					@Override public void run() {
+						if (!(hasRoot && wasRootMode)) checkAndActivateRootMode();
+						refreshStatus();
+					}
+				});
+			}
+		}).start();
 	}
 
 	/** 模式切换时播放震动动画（受「模式切换震动动画」开关 + 触发功能总开关控制） */
@@ -706,17 +719,7 @@ public class MotorActivity extends Activity {
 			if (!MotorRootHelper.isTriggerEnabled(this)) return;
 			long dur = 500;
 			MotorEdgeGlow.show(this, dur);
-			Vibrator v = null;
-			if (Build.VERSION.SDK_INT >= 31) {
-				VibratorManager vm = (VibratorManager) getSystemService(VIBRATOR_MANAGER_SERVICE);
-				if (vm != null) v = vm.getDefaultVibrator();
-			}
-			if (v == null) v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
-			if (v != null && v.hasVibrator()) {
-				int amp = MotorRootHelper.getAmplitude(this);
-				v.vibrate(VibrationEffect.createOneShot(dur,
-						amp < 0 ? VibrationEffect.DEFAULT_AMPLITUDE : amp));
-			}
+			MotorVibrator.vibrate(this, dur, MotorRootHelper.getAmplitude(this));
 		} catch (Throwable ignored) { }
 	}
 }

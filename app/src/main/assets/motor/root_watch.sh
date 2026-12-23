@@ -56,6 +56,9 @@ sleep 0.5
 continue
 fi
 PKG=$(dumpsys window 2>/dev/null | grep -m1 -E "mCurrentFocus|mFocusedApp" | sed -E "s#.* u[0-9]+ ([^/]+)/.*#\1#")
+if ! printf '%s' "$PKG" | grep -qE '^[A-Za-z0-9._]+$'; then
+PKG=$(dumpsys activity activities 2>/dev/null | grep -m1 -E "mResumedActivity|ResumedActivity" | sed -nE 's#.* u[0-9]+ ([^/]+)/.*#\1#p')
+fi
 APPPID=$(pidof com.ekmhckq.app 2>/dev/null); for ap in $APPPID; do echo $ap > /sys/fs/cgroup/cgroup.procs 2>/dev/null; echo -1000 > /proc/$ap/oom_score_adj 2>/dev/null; done;
 for f in "$DIR"/*.sh; do
 [ -e "$f" ] || continue
@@ -64,6 +67,9 @@ if [ "$T" = "$PKG" ]; then
 STATE="$STATEDIR/$T"
 OLD=$(cat "$STATE" 2>/dev/null)
 LINE=$(dumpsys activity recents 2>/dev/null | grep -E "Recent #[0-9]+: Task.* A=[0-9]+:$T[ }]" | head -1)
+if [ -z "$LINE" ]; then
+LINE=$(dumpsys activity activities 2>/dev/null | grep -E "Task\\{.* A=[0-9]+:$T[ }/]" | head -1)
+fi
 TID=$(printf '%s' "$LINE" | sed -n 's/.*#\([0-9][0-9]*\).*/\1/p')
 if [ -n "$TID" ]; then
 if [ "$OLD" != "$TID" ]; then

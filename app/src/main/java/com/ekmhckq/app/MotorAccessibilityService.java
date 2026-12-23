@@ -94,21 +94,9 @@ public class MotorAccessibilityService extends AccessibilityService {
 	}
 
 	private void vibrate(long dur, String pkg) {
-		try {
-			Vibrator v = null;
-			if (Build.VERSION.SDK_INT >= 31) {
-				VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
-				if (vm != null) v = vm.getDefaultVibrator();
-			}
-			if (v == null) v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-			if (v == null || !v.hasVibrator()) return;
-			long d = Math.max(50, dur);
-			// 优先用该 APP 保存的强度；否则用全局/系统默认
-			int amp = MotorTargets.getAmp(this, pkg);
-			if (amp < 0) amp = MotorRootHelper.getAmplitude(this);
-			v.vibrate(VibrationEffect.createOneShot(d,
-					amp < 0 ? VibrationEffect.DEFAULT_AMPLITUDE : amp));
-		} catch (Throwable ignored) { }
+		int amp = MotorTargets.getAmp(this, pkg);
+		if (amp < 0) amp = MotorRootHelper.getAmplitude(this);
+		MotorVibrator.vibrate(this, dur, amp);
 	}
 
 	@Override
