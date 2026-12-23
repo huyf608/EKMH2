@@ -719,7 +719,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 			cv.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
 					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 			contentArea.addView(cv);
-			EkmhDockKt.installDock(cv, null, new kotlin.jvm.functions.Function1<Integer, kotlin.Unit>() {
+			EkmhDockKt.installDock(cv, new kotlin.jvm.functions.Function1<Integer, kotlin.Unit>() {
 				@Override public kotlin.Unit invoke(Integer idx) {
 					selectTab(idx == null ? 0 : idx.intValue());
 					return kotlin.Unit.INSTANCE;

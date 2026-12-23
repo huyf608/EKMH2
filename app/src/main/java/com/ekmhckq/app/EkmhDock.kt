@@ -23,7 +23,7 @@ object EkmhDockState {
 }
 
 /** 安装 SukiSU 的 GlassDockMiuix 底栏 */
-fun installDock(view: ComposeView, backdrop: Backdrop?, onSelect: (Int) -> Unit) {
+fun installDock(view: ComposeView, onSelect: (Int) -> Unit) {
     val items = listOf(
         GlassDockItem(Icons.Filled.Home, null, "已导入", "已导入"),
         GlassDockItem(Icons.Filled.Menu, null, "册", "册"),
@@ -37,7 +37,7 @@ fun installDock(view: ComposeView, backdrop: Backdrop?, onSelect: (Int) -> Unit)
                     items = items,
                     selectedIndex = EkmhDockState.selected,
                     onSelect = { idx -> EkmhDockState.selected = idx; onSelect(idx) },
-                    backdrop = backdrop,
+                    backdrop = null,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
