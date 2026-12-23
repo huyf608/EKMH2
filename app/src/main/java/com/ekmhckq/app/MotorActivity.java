@@ -141,9 +141,18 @@ public class MotorActivity extends Activity {
 			@Override public void onCheckedChanged(CompoundButton b, boolean checked) {
 				getSharedPreferences("ekmhckq", 0).edit().putBoolean("motor_enabled", checked).apply();
 				MotorRootHelper.syncEnabledFlag(MotorActivity.this);
-				toast(checked ? "触发功能已开启：动画与震动正常加载" : "触发功能已关闭：动画与震动全部拒绝加载");
-				refreshStatus();
-				if (checked) playModeSwitchAnim();
+				if (checked) {
+					// 开启：恢复触发（有 root 会静默开无障碍；无 root 显示无障碍按钮）
+					toast("触发功能已开启：动画与震动正常加载");
+					refreshStatus();
+					playModeSwitchAnim();
+					checkAndActivateRootMode();
+				} else {
+					// 关闭 = 原「一键停止」：停 root 守护 / 停悬浮窗服务 / 移除无障碍
+					MotorRootHelper.stopAll(MotorActivity.this);
+					toast("触发功能已关闭：已停止 Root 守护 / 动画 / 无障碍");
+					refreshStatus();
+				}
 			}
 		});
 		// 模式切换震动动画 开关
@@ -157,17 +166,6 @@ public class MotorActivity extends Activity {
 				toast(checked ? "模式切换震动动画：开启" : "模式切换震动动画：关闭");
 			}
 		});
-		View stopBtn = findViewById(R.id.motor_stop);
-		if (stopBtn != null) {
-			styleButton(stopBtn);
-			stopBtn.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) {
-					MotorRootHelper.stopAll(MotorActivity.this);
-					toast("已停止 Root 守护和动画");
-					refreshStatus();
-				}
-			});
-		}
 		status.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
 				if (isAccessibilityEnabled() && !MotorAccessibilityService.connected) showFixDialog();

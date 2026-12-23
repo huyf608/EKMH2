@@ -191,12 +191,6 @@
             android:layout_marginTop="8dp"
             android:text="Root 模式动画触发" />
 
-        <Button
-            android:id="@+id/motor_stop"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="一键停止" />
 
         <TextView
             android:id="@+id/motor_status"
