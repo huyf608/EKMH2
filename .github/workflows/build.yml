@@ -23,7 +23,7 @@ jobs:
       - name: 安装 NDK 与 CMake
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "ndk;25.2.9519653" "cmake;3.22.1" > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;25.2.9519653" "cmake;3.22.1" > /dev/null 2>&1 || true
           echo "NDK: $ANDROID_NDK_HOME"
 
       - name: 构建 Rust zstd
