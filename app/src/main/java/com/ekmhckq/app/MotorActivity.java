@@ -143,6 +143,18 @@ public class MotorActivity extends Activity {
 				MotorRootHelper.syncEnabledFlag(MotorActivity.this);
 				toast(checked ? "触发功能已开启：动画与震动正常加载" : "触发功能已关闭：动画与震动全部拒绝加载");
 				refreshStatus();
+				if (checked) playModeSwitchAnim();
+			}
+		});
+		// 模式切换震动动画 开关
+		findViewById(R.id.motor_modeswitch_row).setBackground(UiTheme.card(this));
+		((TextView) findViewById(R.id.tv_motor_modeswitch)).setTextColor(text);
+		Switch swMode = (Switch) findViewById(R.id.motor_modeswitch_switch);
+		swMode.setChecked(getSharedPreferences("ekmhckq", 0).getBoolean("motor_mode_switch_anim", true));
+		swMode.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+			@Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+				getSharedPreferences("ekmhckq", 0).edit().putBoolean("motor_mode_switch_anim", checked).apply();
+				toast(checked ? "模式切换震动动画：开启" : "模式切换震动动画：关闭");
 			}
 		});
 		View stopBtn = findViewById(R.id.motor_stop);
@@ -686,5 +698,27 @@ public class MotorActivity extends Activity {
 			toast("Root 模式动画触发已关闭");
 		}
 		refreshStatus();
+		playModeSwitchAnim();
+	}
+
+	/** 模式切换时播放震动动画（受「模式切换震动动画」开关 + 触发功能总开关控制） */
+	private void playModeSwitchAnim() {
+		try {
+			if (!getSharedPreferences("ekmhckq", 0).getBoolean("motor_mode_switch_anim", true)) return;
+			if (!MotorRootHelper.isTriggerEnabled(this)) return;
+			long dur = 500;
+			MotorEdgeGlow.show(this, dur);
+			Vibrator v = null;
+			if (Build.VERSION.SDK_INT >= 31) {
+				VibratorManager vm = (VibratorManager) getSystemService(VIBRATOR_MANAGER_SERVICE);
+				if (vm != null) v = vm.getDefaultVibrator();
+			}
+			if (v == null) v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+			if (v != null && v.hasVibrator()) {
+				int amp = MotorRootHelper.getAmplitude(this);
+				v.vibrate(VibrationEffect.createOneShot(dur,
+						amp < 0 ? VibrationEffect.DEFAULT_AMPLITUDE : amp));
+			}
+		} catch (Throwable ignored) { }
 	}
 }
