@@ -199,11 +199,7 @@ public class PatchManager {
 			File d = dir(c);
 			File[] fs = d.listFiles();
 			if (fs != null) {
-				java.util.Arrays.sort(fs, new java.util.Comparator<File>() {
-					@Override public int compare(File a, File b) {
-						return a.getName().compareToIgnoreCase(b.getName());
-					}
-				});
+				java.util.Arrays.sort(fs, NaturalOrder.INSTANCE);
 				for (File f : fs) {
 					if (!f.isFile()) continue;
 					String nm = f.getName().toLowerCase();
@@ -285,6 +281,27 @@ public class PatchManager {
 	/** 把已启用补丁应用到设置 / 功能开关 / UI / 监听目标（文件内容变过才应用） */
 	public static void applyAll(Context c) {
 		List<Patch> patches = list(c);
+		// 「逐一启动」：存在 sequence 配置时，外部 mod 按文件名自然顺序依次应用
+		boolean hasSeq = false;
+		for (Patch p : patches) {
+			if (!p.enabled) continue;
+			try {
+				JSONObject o = new JSONObject(content(c, p));
+				if (o.has("sequence")) hasSeq = true;
+			} catch (Throwable ignored) { }
+		}
+		if (hasSeq) {
+			java.util.Collections.sort(patches, new java.util.Comparator<Patch>() {
+				@Override public int compare(Patch a, Patch b) {
+					if (a.builtin != b.builtin) return a.builtin ? -1 : 1;
+					String an = a.builtin ? (a.asset == null ? "" : a.asset)
+							: (a.file == null ? "" : a.file.getName());
+					String bn = b.builtin ? (b.asset == null ? "" : b.asset)
+							: (b.file == null ? "" : b.file.getName());
+					return NaturalOrder.compareNames(an, bn);
+				}
+			});
+		}
 		for (Patch p : patches) {
 			if (!p.enabled) continue;
 			try {
