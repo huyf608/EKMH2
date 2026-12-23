@@ -405,6 +405,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 		checkUpdateSilently();
 		addModSettingsRows();
 		applyTheme();
+		setupComposeDock();
 	}
 
 	/** Mod 动态设置项（settings_items）：点击输入，保存到 pref；同步主题 UI */
