@@ -154,6 +154,7 @@ public class PatchManager {
 	public static List<Patch> list(Context c) {
 		List<Patch> out = new ArrayList<Patch>();
 		HashSet<String> seen = new HashSet<String>();
+		invalidNames.clear();
 		// 1) 内置补丁（assets/patches）：.json 或 .zip
 		try {
 			String[] arr = c.getAssets().list("patches");
@@ -208,6 +209,10 @@ public class PatchManager {
 					boolean zip = nm.endsWith(".zip");
 					boolean js = nm.endsWith(".json");
 					if (!zip && !js) continue;
+					if (!isValidModFileName(f.getName())) {
+						invalidNames.add(f.getName());
+						continue;   // 格式错误：拒绝执行
+					}
 					if (seen.contains(f.getName().toLowerCase())) continue;
 					if (isMod0(f.getName())) {
 						if (seenMod0) continue;   // 只能存在一个 mod0
@@ -256,6 +261,32 @@ public class PatchManager {
 	/** mod 功能开关：feature_<name>（默认值由调用方给） */
 	public static boolean feature(Context c, String name, boolean def) {
 		return c.getSharedPreferences("ekmhckq", 0).getBoolean("feature_" + name, def);
+	}
+
+	/** 格式不符合的 mod 文件（拒绝执行，界面提示） */
+	private static final java.util.List<String> invalidNames = new java.util.ArrayList<String>();
+
+	public static java.util.List<String> invalidNames() {
+		return invalidNames;
+	}
+
+	/**
+	 * mod 文件名格式校验：文件名里出现 "mod" 时，必须以 mod<数字> 结尾（如 xxxmod1、xxxmod10）；
+	 * xxxmod（无数字）或其它 xxxmodabc 形式 → 不合法（格式错误，拒绝执行/安装失败）。
+	 */
+	public static boolean isValidModFileName(String fileName) {
+		if (fileName == null) return true;
+		String n = fileName.toLowerCase();
+		int dot = n.lastIndexOf('.');
+		String base = dot > 0 ? n.substring(0, dot) : n;
+		int i = base.lastIndexOf("mod");
+		if (i < 0) return true;   // 不含 mod 的名字不受此规则限制
+		String tail = base.substring(i + 3);
+		if (tail.isEmpty()) return false;   // xxxmod
+		for (int k = 0; k < tail.length(); k++) {
+			if (!Character.isDigit(tail.charAt(k))) return false;
+		}
+		return true;
 	}
 
 	/** 「排序启动 mod0」：文件名以 mod0 结尾（json/zip），最高优先级且只能存在一个 */

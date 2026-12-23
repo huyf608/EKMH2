@@ -130,6 +130,10 @@ public class PatchActivity extends Activity {
 				try { new org.json.JSONObject(text); valid = true; } catch (Throwable t) { valid = false; }
 			}
 			if (!valid) { toast("不是有效的 JSON 或 ZIP Mod 文件"); return; }
+			if (!PatchManager.isValidModFileName(name)) {
+				toast("格式错误，安装失败：" + name + "（应为 mod数字结尾，如 xxxmod1）");
+				return;
+			}
 			java.io.File dir = PatchManager.dir(this);
 			java.io.File out = new java.io.File(dir, name);
 			java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
@@ -151,6 +155,16 @@ public class PatchActivity extends Activity {
 		int text = UiTheme.text(this);
 		int sub = UiTheme.sub(this);
 		List<PatchManager.Patch> patches = PatchManager.list(this);
+		if (!PatchManager.invalidNames().isEmpty()) {
+			StringBuilder bad = new StringBuilder();
+			for (String n : PatchManager.invalidNames()) bad.append(n).append(' ');
+			TextView err = new TextView(this);
+			err.setText("格式错误（已拒绝执行）：" + bad.toString().trim()
+					+ "\n文件名需以 mod数字 结尾（如 xxxmod1）");
+			err.setTextColor(0xFFFF6B6B);
+			err.setPadding(8, 8, 8, 8);
+			listBox.addView(err);
+		}
 		if (patches.isEmpty()) {
 			TextView tv = new TextView(this);
 			tv.setText("（暂无补丁，可点下方「生成示例补丁」）");
