@@ -49,6 +49,7 @@ while true; do
 if [ -f /data/data/com.ekmhckq.app/files/root_stop ] || [ ! -f /data/data/com.ekmhckq.app/files/root_watch.sh ]; then
 rm -f "$LOCK" "$PERFFILE" /data/data/com.ekmhckq.app/files/root_stop
 rm -rf "$STATEDIR"
+rm -f /data/local/tmp/motor_trigger_lastpkg
 exit 0
 fi
 if [ "$(cat /data/data/com.ekmhckq.app/files/motor_enabled 2>/dev/null)" = "0" ]; then
@@ -60,23 +61,28 @@ if ! printf '%s' "$PKG" | grep -qE '^[A-Za-z0-9._]+$'; then
 PKG=$(dumpsys activity activities 2>/dev/null | grep -m1 -E "mResumedActivity|ResumedActivity" | sed -nE 's#.* u[0-9]+ ([^/]+)/.*#\1#p')
 fi
 APPPID=$(pidof com.ekmhckq.app 2>/dev/null); for ap in $APPPID; do echo $ap > /sys/fs/cgroup/cgroup.procs 2>/dev/null; echo -1000 > /proc/$ap/oom_score_adj 2>/dev/null; done;
+LASTFILE=/data/local/tmp/motor_trigger_lastpkg
+LASTPKG=$(cat "$LASTFILE" 2>/dev/null)
+case "$PKG" in
+""|com.android.systemui) ;;
+*)
+if [ "$PKG" != "$LASTPKG" ]; then
+if [ -f "$DIR/$PKG.sh" ]; then sh "$DIR/$PKG.sh" >/dev/null 2>&1; fi
+echo "$PKG" > "$LASTFILE"
+fi
+;;
+esac
 for f in "$DIR"/*.sh; do
 [ -e "$f" ] || continue
 T=$(basename "$f" .sh)
 if [ "$T" = "$PKG" ]; then
 STATE="$STATEDIR/$T"
-OLD=$(cat "$STATE" 2>/dev/null)
 LINE=$(dumpsys activity recents 2>/dev/null | grep -E "Recent #[0-9]+: Task.* A=[0-9]+:$T[ }]" | head -1)
 if [ -z "$LINE" ]; then
 LINE=$(dumpsys activity activities 2>/dev/null | grep -E "Task\\{.* A=[0-9]+:$T[ }/]" | head -1)
 fi
 TID=$(printf '%s' "$LINE" | sed -n 's/.*#\([0-9][0-9]*\).*/\1/p')
-if [ -n "$TID" ]; then
-if [ "$OLD" != "$TID" ]; then
-sh "$f" >/dev/null 2>&1
-fi
-echo "$TID" > "$STATE"
-fi
+if [ -n "$TID" ]; then echo "$TID" > "$STATE"; fi
 fi
 done
 PERF=0

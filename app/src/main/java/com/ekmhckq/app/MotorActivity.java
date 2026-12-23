@@ -190,6 +190,14 @@ public class MotorActivity extends Activity {
 		MotorRootHelper.syncEnabledFlag(this);
 		refreshStatus();
 		checkAndActivateRootMode();
+		if (MotorRootHelper.isRootMode(this)) {
+			new Thread(new Runnable() {
+				@Override public void run() {
+					MotorRootHelper.syncRootScripts(MotorActivity.this);
+					MotorRootHelper.startRootDaemon(MotorActivity.this);
+				}
+			}).start();
+		}
 	}
 
 	private void toast(String s) {

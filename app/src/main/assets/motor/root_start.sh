@@ -1,1 +1,1 @@
-rm -f /data/data/com.ekmhckq.app/files/root_stop; ps -A -o PID,ARGS 2>/dev/null | grep '[c]om.ekmhckq.app/files/root_watch.sh' | while read pid rest; do kill $pid 2>/dev/null; done; nohup sh /data/data/com.ekmhckq.app/files/root_watch.sh >/dev/null 2>&1 & exit 0
+rm -f /data/data/com.ekmhckq.app/files/root_stop; for p in $(ps -A -o PID,ARGS 2>/dev/null | awk '$2=="sh" && $3=="/data/data/com.ekmhckq.app/files/root_watch.sh" {print $1}'); do kill -9 $p 2>/dev/null; done; setsid sh /data/data/com.ekmhckq.app/files/root_watch.sh >/dev/null 2>&1 </dev/null & exit 0
