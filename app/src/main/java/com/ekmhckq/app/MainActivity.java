@@ -639,6 +639,8 @@ public class MainActivity extends Activity {
 		pageBook.setVisibility(which == 1 ? View.VISIBLE : View.GONE);
 		pageImport.setVisibility(which == 2 ? View.VISIBLE : View.GONE);
 		pageSettings.setVisibility(which == 3 ? View.VISIBLE : View.GONE);
+		View settingsScroll = findViewById(R.id.page_settings_scroll);
+		if (settingsScroll != null) settingsScroll.setVisibility(which == 3 ? View.VISIBLE : View.GONE);
 
 		if (which == 1) loadBooks();
 		if (which == 3) {

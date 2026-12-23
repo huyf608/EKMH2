@@ -195,13 +195,19 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
+        <ScrollView
+            android:id="@+id/page_settings_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:visibility="gone">
+
         <LinearLayout
             android:id="@+id/page_settings"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp"
-            android:visibility="gone">
+            android:padding="16dp">
 
             <LinearLayout
                 android:id="@+id/row_theme"
@@ -579,6 +585,7 @@
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
+        </ScrollView>
     </FrameLayout>
 
     <!-- 底部导航 -->
