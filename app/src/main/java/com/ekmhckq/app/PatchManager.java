@@ -288,11 +288,31 @@ public class PatchManager {
 		for (Patch p : patches) {
 			if (!p.enabled) continue;
 			try {
-				String txt = content(c, p);
-				String h = String.valueOf(txt.hashCode());
+				List<String> cfgs = new ArrayList<String>();
+				if (p.isZip) {
+					cfgs = readZipConfigs(c, p);   // zip 内所有 .json：一个 zip mod 可含多项功能
+				} else {
+					String t = content(c, p);
+					if (t != null && !t.isEmpty()) cfgs.add(t);
+				}
+				if (cfgs.isEmpty()) continue;
+				StringBuilder all = new StringBuilder();
+				for (String s : cfgs) all.append(s).append('\n');
+				String h = String.valueOf(all.toString().hashCode());
 				String hk = "h_" + p.key;
 				String last = c.getSharedPreferences(PREF, 0).getString(hk, "");
 				if (h.equals(last)) continue;   // 内容没变：不重复应用（保留用户在 UI 的修改）
+				for (String cfg : cfgs) {
+					try { applyConfig(c, cfg); } catch (Throwable ignored) { }
+				}
+				c.getSharedPreferences(PREF, 0).edit().putString(hk, h).apply();
+				if (p.isZip) extractZipMod(c, p);
+				try { MotorRootHelper.syncEnabledFlag(c); } catch (Throwable ignored) { }
+			} catch (Throwable ignored) { }
+		}
+	}
+
+	private static void applyConfig(Context c, String txt) throws Exception {
 				JSONObject o = new JSONObject(txt);
 
 				// 1) 设置项 prefs
@@ -377,12 +397,29 @@ public class PatchManager {
 					if (MotorRootHelper.isRootMode(c)) MotorRootHelper.syncRootScripts(c);
 				}
 
-				// 记录已应用哈希
-				c.getSharedPreferences(PREF, 0).edit().putString(hk, h).apply();
-				if (p.isZip) extractZipMod(c, p);
-				try { MotorRootHelper.syncEnabledFlag(c); } catch (Throwable ignored) { }
-			} catch (Throwable ignored) { }
-		}
+	}
+
+	/** 读 zip 内全部 .json（按 zip 内顺序；后者覆盖前者） */
+	private static List<String> readZipConfigs(Context c, Patch p) {
+		List<String> out = new ArrayList<String>();
+		try {
+			java.io.InputStream in = p.builtin ? c.getAssets().open("patches/" + p.asset)
+					: new java.io.FileInputStream(p.file);
+			java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(in);
+			java.util.zip.ZipEntry e;
+			byte[] buf = new byte[4096];
+			while ((e = zis.getNextEntry()) != null) {
+				if (e.isDirectory()) continue;
+				String n = e.getName();
+				if (!n.toLowerCase().endsWith(".json")) continue;
+				java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+				int k;
+				while ((k = zis.read(buf)) > 0) bos.write(buf, 0, k);
+				out.add(new String(bos.toByteArray(), "UTF-8"));
+			}
+			zis.close();
+		} catch (Throwable ignored) { }
+		return out;
 	}
 
 	/** 清掉“已应用”记录（重新启用补丁时用，下次启动会重新应用） */
