@@ -41,6 +41,17 @@
             android:orientation="vertical" />
 
         <TextView
+            android:id="@+id/patch_fix"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:padding="12dp"
+            android:text="补丁修复"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/patch_refresh"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

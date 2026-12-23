@@ -37,6 +37,19 @@ public class PatchActivity extends Activity {
 		pathTv.setText("目录：" + PatchManager.DIR);
 		listBox = (LinearLayout) findViewById(R.id.patch_list);
 
+		final TextView fixBtn = (TextView) findViewById(R.id.patch_fix);
+		if (fixBtn != null) {
+			fixBtn.setTextColor(UiTheme.buttonText(this));
+			fixBtn.setBackground(UiTheme.button(this));
+			fixBtn.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					startActivity(new android.content.Intent(PatchActivity.this, PatchFixActivity.class));
+				}
+			});
+			fixBtn.setVisibility(getSharedPreferences("ekmhckq", 0)
+					.getBoolean("patch_fix_unlocked", false) ? View.VISIBLE : View.GONE);
+		}
+
 		TextView refresh = (TextView) findViewById(R.id.patch_refresh);
 		refresh.setTextColor(UiTheme.buttonText(this));
 		refresh.setBackground(UiTheme.button(this));
@@ -89,7 +102,16 @@ public class PatchActivity extends Activity {
 			cb.setOnClickListener(new View.OnClickListener() {
 				@Override public void onClick(View v) {
 					PatchManager.setEnabled(PatchActivity.this, p.key, cb.isChecked());
-					if (cb.isChecked()) PatchManager.resetApplied(PatchActivity.this, p.key);
+					if (cb.isChecked()) {
+						PatchManager.resetApplied(PatchActivity.this, p.key);
+						// 勾选最下面的「UI Mod 示例」后，解锁「补丁修复」入口（之后停用该补丁入口也不消失）
+						if (p.key != null && p.key.endsWith("ui_mod_example.json")) {
+							getSharedPreferences("ekmhckq", 0).edit()
+									.putBoolean("patch_fix_unlocked", true).apply();
+							View fb = findViewById(R.id.patch_fix);
+							if (fb != null) fb.setVisibility(View.VISIBLE);
+						}
+					}
 					toast(cb.isChecked() ? "已启用，重启 App 后生效" : "已停用，重启 App 后生效");
 				}
 			});
