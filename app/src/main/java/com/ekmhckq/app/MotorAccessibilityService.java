@@ -82,15 +82,15 @@ public class MotorAccessibilityService extends AccessibilityService {
 		Map<String, Long> targets = MotorTargets.load(this);
 		Long dur = targets.get(pkg);
 		if (dur == null) return;
-		trigger(dur);
+		trigger(dur, pkg);
 	}
 
-	private void trigger(long dur) {
+	private void trigger(long dur, String pkg) {
 		MotorEdgeGlow.show(this, dur);
-		vibrate(dur);
+		vibrate(dur, pkg);
 	}
 
-	private void vibrate(long dur) {
+	private void vibrate(long dur, String pkg) {
 		try {
 			Vibrator v = null;
 			if (Build.VERSION.SDK_INT >= 31) {
@@ -100,8 +100,11 @@ public class MotorAccessibilityService extends AccessibilityService {
 			if (v == null) v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
 			if (v == null || !v.hasVibrator()) return;
 			long d = Math.max(50, dur);
-			int amp = MotorRootHelper.getAmplitude(this);
-			v.vibrate(VibrationEffect.createOneShot(d, amp < 0 ? VibrationEffect.DEFAULT_AMPLITUDE : amp));
+			// 优先用该 APP 保存的强度；否则用全局/系统默认
+			int amp = MotorTargets.getAmp(this, pkg);
+			if (amp < 0) amp = MotorRootHelper.getAmplitude(this);
+			v.vibrate(VibrationEffect.createOneShot(d,
+					amp < 0 ? VibrationEffect.DEFAULT_AMPLITUDE : amp));
 		} catch (Throwable ignored) { }
 	}
 

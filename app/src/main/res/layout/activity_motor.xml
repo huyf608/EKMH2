@@ -111,7 +111,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="震动强度（0-255，留空=默认）"
+                android:text="震动强度（0-255，留空=默认；随「添加到监听列表」一起保存）"
                 android:textSize="14sp" />
 
             <EditText
@@ -122,12 +122,6 @@
                 android:hint="留空 = 系统默认"
                 android:textSize="14sp" />
 
-            <Button
-                android:id="@+id/motor_strength_save"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="保存震动强度" />
 
             <Button
                 android:id="@+id/motor_add"

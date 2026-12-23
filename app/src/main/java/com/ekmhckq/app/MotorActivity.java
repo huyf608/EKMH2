@@ -92,6 +92,10 @@ public class MotorActivity extends Activity {
 		etPkg.setHintTextColor(sub);
 		etDur.setTextColor(text);
 		etDur.setHintTextColor(sub);
+		etStrength = (EditText) findViewById(R.id.motor_strength);
+		etStrength.setTextColor(text);
+		etStrength.setHintTextColor(sub);
+		((TextView) findViewById(R.id.motor_strength_label)).setTextColor(text);
 
 		listBox = (LinearLayout) findViewById(R.id.motor_list);
 		status = (TextView) findViewById(R.id.motor_status);
@@ -506,24 +510,35 @@ public class MotorActivity extends Activity {
 		}
 		if (dur <= 0) dur = 500;
 		if (dur > 10000) dur = 10000;
+		// 震动强度（与 APP、时长一起保存）；留空 = -1 默认
+		int amp = -1;
+		if (etStrength != null) {
+			String st = etStrength.getText().toString().trim();
+			if (!st.isEmpty()) {
+				try { amp = Integer.parseInt(st); } catch (Throwable t) { amp = -1; }
+			}
+		}
+		if (amp > 255) amp = 255;
+		if (amp < 0) amp = -1;
 		LinkedHashMap<String, Long> m = MotorTargets.load(this);
+		LinkedHashMap<String, Integer> amps = MotorTargets.loadAmps(this);
 		int added = 0;
 		for (String p : pkgInput.split(",")) {
 			String clean = p.trim();
 			if (clean.isEmpty()) continue;
 			if (m.containsKey(clean)) continue;
 			m.put(clean, dur);
+			amps.put(clean, amp);
 			added++;
 		}
 		if (added > 0) {
 			MotorTargets.save(this, m);
+			MotorTargets.saveAmps(this, amps);
 			if (MotorRootHelper.isRootMode(this)) MotorRootHelper.syncRootScripts(this);
 			etPkg.setText("");
-			// 每次保存（添加监听目标）后震动强度还原为默认
-			MotorRootHelper.resetAmplitude(this);
-			etStrength.setText("");
 			refreshList();
-			toast("成功添加 " + added + " 个应用");
+			toast("成功添加 " + added + " 个应用（时长 " + dur + "ms，强度 "
+					+ (amp < 0 ? "默认" : String.valueOf(amp)) + "）");
 		} else {
 			toast("应用已在列表中");
 		}
@@ -537,6 +552,9 @@ public class MotorActivity extends Activity {
 						LinkedHashMap<String, Long> m = MotorTargets.load(MotorActivity.this);
 						m.remove(pkg);
 						MotorTargets.save(MotorActivity.this, m);
+						LinkedHashMap<String, Integer> amps = MotorTargets.loadAmps(MotorActivity.this);
+						amps.remove(pkg);
+						MotorTargets.saveAmps(MotorActivity.this, amps);
 						if (MotorRootHelper.isRootMode(MotorActivity.this)) MotorRootHelper.syncRootScripts(MotorActivity.this);
 						refreshList();
 						toast("已移除");
@@ -576,7 +594,9 @@ public class MotorActivity extends Activity {
 			}
 			nm.setText(label);
 			nm.setTextColor(text);
-			pk.setText(pkg + " (震动: " + e.getValue() + "ms)\n点击删除");
+			int a = MotorTargets.getAmp(this, pkg);
+			pk.setText(pkg + " (震动: " + e.getValue() + "ms"
+					+ (a < 0 ? "" : ", 强度: " + a) + ")\n点击删除");
 			pk.setTextColor(sub);
 			row.setBackground(UiTheme.card(this));
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
