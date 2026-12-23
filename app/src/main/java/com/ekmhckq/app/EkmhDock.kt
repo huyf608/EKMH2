@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -36,11 +37,11 @@ fun installDock(view: ComposeView, dark: Boolean, onSelect: (Int) -> Unit) {
             )
         }
         MiuixTheme(controller = controller) {
-            val icons = listOf(
-                vectorResource(R.drawable.ic_tab_imported),
-                vectorResource(R.drawable.ic_tab_book),
-                vectorResource(R.drawable.ic_tab_import),
-                vectorResource(R.drawable.ic_tab_settings)
+            val icons: List<ImageVector> = listOf(
+                ImageVector.vectorResource(R.drawable.ic_tab_imported),
+                ImageVector.vectorResource(R.drawable.ic_tab_book),
+                ImageVector.vectorResource(R.drawable.ic_tab_import),
+                ImageVector.vectorResource(R.drawable.ic_tab_settings)
             )
             val items = listOf(
                 GlassDockItem(icons[0], null, "已导入", "已导入"),
