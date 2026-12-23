@@ -420,11 +420,83 @@ public class MainActivity extends Activity {
 				final String desc = it.optString("desc", "");
 				final String pref = it.optString("pref", "").trim();
 				final String def = it.optString("default", "");
+				final String type = it.optString("type", "text");
 				if (title.isEmpty() || pref.isEmpty()) continue;
+				int pad = UiTheme.dp(this, 16);
+				int text = UiTheme.text(this);
+				int sub = UiTheme.sub(this);
+
+				if ("switch".equals(type) || "bool".equals(type) || "boolean".equals(type)) {
+					LinearLayout row = new LinearLayout(this);
+					row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+					row.setOrientation(LinearLayout.HORIZONTAL);
+					row.setPadding(pad, pad, pad, pad);
+					row.setBackground(UiTheme.card(this));
+					LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+							LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+					lp.topMargin = UiTheme.dp(this, 10);
+					row.setLayoutParams(lp);
+					TextView tv = new TextView(this);
+					tv.setText(title);
+					tv.setTextSize(15);
+					tv.setTextColor(text);
+					tv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+					row.addView(tv);
+					final android.widget.Switch sw = new android.widget.Switch(this);
+					sw.setChecked(getSharedPreferences("ekmhckq", 0).getBoolean(pref, it.optBoolean("default", true)));
+					sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+						@Override public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+							getSharedPreferences("ekmhckq", 0).edit().putBoolean(pref, on).apply();
+						}
+					});
+					row.addView(sw);
+					ps.addView(row);
+					continue;
+				}
+
+				if ("choice".equals(type) || "select".equals(type)) {
+					final org.json.JSONArray opts = it.optJSONArray("options");
+					if (opts == null || opts.length() == 0) continue;
+					final String[] arr = new String[opts.length()];
+					for (int k = 0; k < opts.length(); k++) arr[k] = opts.optString(k, "");
+					LinearLayout row = new LinearLayout(this);
+					row.setOrientation(LinearLayout.VERTICAL);
+					row.setPadding(pad, pad, pad, pad);
+					row.setBackground(UiTheme.card(this));
+					LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+							LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+					lp.topMargin = UiTheme.dp(this, 10);
+					row.setLayoutParams(lp);
+					TextView tv = new TextView(this);
+					tv.setText(title);
+					tv.setTextSize(15);
+					tv.setTextColor(text);
+					row.addView(tv);
+					final TextView val = new TextView(this);
+					val.setTextSize(12);
+					val.setTextColor(sub);
+					String cur = getSharedPreferences("ekmhckq", 0).getString(pref, def);
+					val.setText("当前：" + cur);
+					row.addView(val);
+					row.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							String curV = getSharedPreferences("ekmhckq", 0).getString(pref, def);
+							int idx = 0;
+							for (int k = 0; k < arr.length; k++) if (arr[k].equals(curV)) idx = k;
+							UiDialog.choice(MainActivity.this, title, arr, idx, new UiDialog.OnChoice() {
+								@Override public void onChoice(int which) {
+									getSharedPreferences("ekmhckq", 0).edit().putString(pref, arr[which]).apply();
+									val.setText("当前：" + arr[which]);
+								}
+							});
+						}
+					});
+					ps.addView(row);
+					continue;
+				}
 
 				LinearLayout row = new LinearLayout(this);
 				row.setOrientation(LinearLayout.VERTICAL);
-				int pad = UiTheme.dp(this, 16);
 				row.setPadding(pad, pad, pad, pad);
 				row.setBackground(UiTheme.card(this));
 				LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -435,12 +507,12 @@ public class MainActivity extends Activity {
 				TextView tv = new TextView(this);
 				tv.setText(title);
 				tv.setTextSize(15);
-				tv.setTextColor(UiTheme.text(this));
+				tv.setTextColor(text);
 				row.addView(tv);
 
 				final TextView val = new TextView(this);
 				val.setTextSize(12);
-				val.setTextColor(UiTheme.sub(this));
+				val.setTextColor(sub);
 				String cur = getSharedPreferences("ekmhckq", 0).getString(pref, def);
 				val.setText("当前：" + cur);
 				row.addView(val);

@@ -295,8 +295,8 @@ public class PatchManager {
 		public String code;
 	}
 
-	/** 收集启用 mod 的脚本：json 的 script/scripts + zip 内 .js 文件 */
-	public static List<Script> scripts(Context c) {
+	/** 收集启用 mod 的脚本（按事件）：zip 的 .js / json 的 script("create") / scripts{event: code} */
+	public static List<Script> scripts(Context c, String event) {
 		List<Script> out = new ArrayList<Script>();
 		List<Patch> patches = list(c);
 		for (Patch p : patches) {
@@ -305,12 +305,14 @@ public class PatchManager {
 				List<String> cfgs = new ArrayList<String>();
 				if (p.isZip) {
 					cfgs = readZipConfigs(c, p);
-					List<String> js = readZipJs(c, p);
-					for (String code : js) {
-						Script s = new Script();
-						s.name = p.key;
-						s.code = code;
-						out.add(s);
+					if ("create".equals(event)) {
+						List<String> js = readZipJs(c, p);
+						for (String code : js) {
+							Script s = new Script();
+							s.name = p.key;
+							s.code = code;
+							out.add(s);
+						}
 					}
 				} else {
 					String t = content(c, p);
@@ -319,25 +321,23 @@ public class PatchManager {
 				for (String cfg : cfgs) {
 					try {
 						JSONObject o = new JSONObject(cfg);
-						String sc = o.optString("script", "");
-						if (sc != null && !sc.isEmpty()) {
-							Script s = new Script();
-							s.name = p.key;
-							s.code = sc;
-							out.add(s);
+						if ("create".equals(event)) {
+							String sc = o.optString("script", "");
+							if (sc != null && !sc.isEmpty()) {
+								Script s = new Script();
+								s.name = p.key;
+								s.code = sc;
+								out.add(s);
+							}
 						}
 						JSONObject scs = o.optJSONObject("scripts");
-						if (scs != null) {
-							java.util.Iterator<String> it = scs.keys();
-							while (it.hasNext()) {
-								String k = it.next();
-								String v = scs.optString(k, "");
-								if (v != null && !v.isEmpty()) {
-									Script s = new Script();
-									s.name = p.key + ":" + k;
-									s.code = v;
-									out.add(s);
-								}
+						if (scs != null && event != null && scs.has(event)) {
+							String v = scs.optString(event, "");
+							if (v != null && !v.isEmpty()) {
+								Script s = new Script();
+								s.name = p.key + ":" + event;
+								s.code = v;
+								out.add(s);
 							}
 						}
 					} catch (Throwable ignored) { }
@@ -345,6 +345,11 @@ public class PatchManager {
 			} catch (Throwable ignored) { }
 		}
 		return out;
+	}
+
+	/** 兼容旧调用：默认 create 事件 */
+	public static List<Script> scripts(Context c) {
+		return scripts(c, "create");
 	}
 
 	/** 读 zip 内全部 .js */

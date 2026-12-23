@@ -39,6 +39,7 @@ public class MotorOverlayService extends Service {
 		int duration = 500;
 		if (intent != null) duration = intent.getIntExtra("duration", 500);
 		final int dur = Math.max(50, Math.min(duration, 10000));
+		try { ModScripts.runService(this, "overlay", null, dur); } catch (Throwable ignored) { }
 		try {
 			android.app.Notification.Builder b = new android.app.Notification.Builder(this)
 					.setSmallIcon(R.mipmap.ic_launcher)

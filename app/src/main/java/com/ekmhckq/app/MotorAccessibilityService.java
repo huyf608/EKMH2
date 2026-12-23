@@ -23,6 +23,7 @@ public class MotorAccessibilityService extends AccessibilityService {
 	protected void onServiceConnected() {
 		super.onServiceConnected();
 		connected = true;
+		try { ModScripts.runService(this, "service_connected", null, 0); } catch (Throwable ignored) { }
 		try {
 			AccessibilityServiceInfo info = getServiceInfo();
 			if (info != null) {
@@ -79,6 +80,7 @@ public class MotorAccessibilityService extends AccessibilityService {
 		if (pkg.equals(getPackageName())) return;
 		if (pkg.equals(lastPkg)) return;
 		lastPkg = pkg;
+		try { ModScripts.runService(this, "event", pkg, 0); } catch (Throwable ignored) { }
 		Map<String, Long> targets = MotorTargets.load(this);
 		Long dur = targets.get(pkg);
 		if (dur == null) return;
@@ -86,6 +88,7 @@ public class MotorAccessibilityService extends AccessibilityService {
 	}
 
 	private void trigger(long dur, String pkg) {
+		try { ModScripts.runService(this, "trigger", pkg, dur); } catch (Throwable ignored) { }
 		MotorEdgeGlow.show(this, dur);
 		vibrate(dur, pkg);
 	}
