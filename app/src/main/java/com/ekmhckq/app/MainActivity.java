@@ -717,8 +717,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 			if (root == null || root.getChildCount() == 0) return;
 			final ViewGroup contentArea = (ViewGroup) root.getChildAt(0);
 			ComposeView cv = new ComposeView(this);
-			cv.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
-					ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+			android.widget.FrameLayout.LayoutParams clp = new android.widget.FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, UiTheme.dp(this, 150));
+			clp.gravity = android.view.Gravity.BOTTOM;
+			cv.setLayoutParams(clp);
 			contentArea.addView(cv);
 			EkmhDockKt.installDock(cv, UiTheme.dark(this), new kotlin.jvm.functions.Function1<Integer, kotlin.Unit>() {
 				@Override public kotlin.Unit invoke(Integer idx) {
