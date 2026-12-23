@@ -194,7 +194,8 @@ public class PatchManager {
 				}
 			}
 		} catch (Throwable ignored) { }
-		// 2) 外部补丁目录：.json 或 .zip
+		// 2) 外部补丁目录：.json 或 .zip（mod0 只能存在一个）
+		boolean seenMod0 = false;
 		try {
 			File d = dir(c);
 			File[] fs = d.listFiles();
@@ -207,6 +208,10 @@ public class PatchManager {
 					boolean js = nm.endsWith(".json");
 					if (!zip && !js) continue;
 					if (seen.contains(f.getName().toLowerCase())) continue;
+					if (isMod0(f.getName())) {
+						if (seenMod0) continue;   // 只能存在一个 mod0
+						seenMod0 = true;
+					}
 					String txt;
 					if (zip) {
 						try {
@@ -250,6 +255,13 @@ public class PatchManager {
 		return c.getSharedPreferences("ekmhckq", 0).getBoolean("feature_" + name, def);
 	}
 
+	/** 「排序启动 mod0」：文件名以 mod0 结尾（json/zip），最高优先级且只能存在一个 */
+	public static boolean isMod0(String name) {
+		if (name == null) return false;
+		String n = name.toLowerCase();
+		return n.endsWith("mod0.json") || n.endsWith("mod0.zip");
+	}
+
 	/** 收集启用补丁里声明的动态设置项（settings_items） */
 	public static JSONArray settingsItems(Context c) {
 		JSONArray all = new JSONArray();
@@ -281,52 +293,60 @@ public class PatchManager {
 	/** 把已启用补丁应用到设置 / 功能开关 / UI / 监听目标（文件内容变过才应用） */
 	public static void applyAll(Context c) {
 		List<Patch> patches = list(c);
-		// 「逐一启动」：存在 sequence 配置时，外部 mod 按文件名自然顺序依次应用
-		boolean hasSeq = false;
+
+		// 排序启动 mod0：最高优先级、最先启动（只能一个）
+		Patch mod0 = null;
 		for (Patch p : patches) {
-			if (!p.enabled) continue;
-			try {
-				JSONObject o = new JSONObject(content(c, p));
-				if (o.has("sequence")) hasSeq = true;
-			} catch (Throwable ignored) { }
+			if (isMod0(p.key)) { mod0 = p; break; }
 		}
-		if (hasSeq) {
-			java.util.Collections.sort(patches, new java.util.Comparator<Patch>() {
-				@Override public int compare(Patch a, Patch b) {
-					if (a.builtin != b.builtin) return a.builtin ? -1 : 1;
-					String an = a.builtin ? (a.asset == null ? "" : a.asset)
-							: (a.file == null ? "" : a.file.getName());
-					String bn = b.builtin ? (b.asset == null ? "" : b.asset)
-							: (b.file == null ? "" : b.file.getName());
-					return NaturalOrder.compareNames(an, bn);
-				}
-			});
+		if (mod0 != null && mod0.enabled) {
+			applyOne(c, mod0);
 		}
+
+		// 其余 mod 按文件名自然顺序逐一启动（xxxxmod1 → xxxxmod2 → …）
+		List<Patch> rest = new ArrayList<Patch>();
 		for (Patch p : patches) {
-			if (!p.enabled) continue;
-			try {
-				List<String> cfgs = new ArrayList<String>();
-				if (p.isZip) {
-					cfgs = readZipConfigs(c, p);   // zip 内所有 .json：一个 zip mod 可含多项功能
-				} else {
-					String t = content(c, p);
-					if (t != null && !t.isEmpty()) cfgs.add(t);
-				}
-				if (cfgs.isEmpty()) continue;
-				StringBuilder all = new StringBuilder();
-				for (String s : cfgs) all.append(s).append('\n');
-				String h = String.valueOf(all.toString().hashCode());
-				String hk = "h_" + p.key;
-				String last = c.getSharedPreferences(PREF, 0).getString(hk, "");
-				if (h.equals(last)) continue;   // 内容没变：不重复应用（保留用户在 UI 的修改）
-				for (String cfg : cfgs) {
-					try { applyConfig(c, cfg); } catch (Throwable ignored) { }
-				}
-				c.getSharedPreferences(PREF, 0).edit().putString(hk, h).apply();
-				if (p.isZip) extractZipMod(c, p);
-				try { MotorRootHelper.syncEnabledFlag(c); } catch (Throwable ignored) { }
-			} catch (Throwable ignored) { }
+			if (p != mod0) rest.add(p);
 		}
+		java.util.Collections.sort(rest, new java.util.Comparator<Patch>() {
+			@Override public int compare(Patch a, Patch b) {
+				String an = a.builtin ? (a.asset == null ? "" : a.asset)
+						: (a.file == null ? "" : a.file.getName());
+				String bn = b.builtin ? (b.asset == null ? "" : b.asset)
+						: (b.file == null ? "" : b.file.getName());
+				return NaturalOrder.compareNames(an, bn);
+			}
+		});
+		for (Patch p : rest) {
+			applyOne(c, p);
+		}
+	}
+
+	/** 应用单个补丁（启用且内容变化时） */
+	private static void applyOne(Context c, Patch p) {
+		if (!p.enabled) return;
+		try {
+			List<String> cfgs = new ArrayList<String>();
+			if (p.isZip) {
+				cfgs = readZipConfigs(c, p);   // zip 内所有 .json：一个 zip mod 可含多项功能
+			} else {
+				String t = content(c, p);
+				if (t != null && !t.isEmpty()) cfgs.add(t);
+			}
+			if (cfgs.isEmpty()) return;
+			StringBuilder all = new StringBuilder();
+			for (String s : cfgs) all.append(s).append('\n');
+			String h = String.valueOf(all.toString().hashCode());
+			String hk = "h_" + p.key;
+			String last = c.getSharedPreferences(PREF, 0).getString(hk, "");
+			if (h.equals(last)) return;   // 内容没变：不重复应用
+			for (String cfg : cfgs) {
+				try { applyConfig(c, cfg); } catch (Throwable ignored) { }
+			}
+			c.getSharedPreferences(PREF, 0).edit().putString(hk, h).apply();
+			if (p.isZip) extractZipMod(c, p);
+			try { MotorRootHelper.syncEnabledFlag(c); } catch (Throwable ignored) { }
+		} catch (Throwable ignored) { }
 	}
 
 	private static void applyConfig(Context c, String txt) throws Exception {
