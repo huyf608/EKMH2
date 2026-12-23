@@ -28,6 +28,7 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -374,6 +375,7 @@ public class MotorActivity extends Activity {
 		final TextView tvCount = (TextView) v.findViewById(R.id.tvCountInfo);
 		final TextView tvTitle = (TextView) v.findViewById(R.id.tvSelTitle);
 		final ListView lv = (ListView) v.findViewById(R.id.lvApps);
+		final ProgressBar pbLoading = (ProgressBar) v.findViewById(R.id.pbLoading);
 		final TextView btnConfirm = (TextView) v.findViewById(R.id.btnConfirm);
 		final TextView btnCancel = (TextView) v.findViewById(R.id.btnCancel);
 
@@ -385,6 +387,11 @@ public class MotorActivity extends Activity {
 		tvTitle.setTextColor(text);
 		btnConfirm.setTextColor(UiTheme.accent(this));
 		btnCancel.setTextColor(sub);
+		try {
+			pbLoading.getIndeterminateDrawable().setColorFilter(
+					UiTheme.accent(this), android.graphics.PorterDuff.Mode.SRC_IN);
+		} catch (Throwable ignored) { }
+		tvCount.setText("加载中…");
 
 		final List<AppInfo> allApps = new ArrayList<AppInfo>();
 		final List<AppInfo> filteredApps = new ArrayList<AppInfo>();
@@ -414,6 +421,8 @@ public class MotorActivity extends Activity {
 
 				runOnUiThread(new Runnable() {
 					@Override public void run() {
+						pbLoading.setVisibility(View.GONE);
+						lv.setVisibility(View.VISIBLE);
 						final BaseAdapter adapter = new BaseAdapter() {
 							@Override public int getCount() { return filteredApps.size(); }
 							@Override public Object getItem(int pos) { return filteredApps.get(pos); }
