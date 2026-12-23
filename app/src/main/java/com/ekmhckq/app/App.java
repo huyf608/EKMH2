@@ -11,7 +11,9 @@ public class App extends Application {
 	public void onCreate() {
 		super.onCreate();
 		registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
-			@Override public void onActivityCreated(Activity a, Bundle b) { }
+			@Override public void onActivityCreated(Activity a, Bundle b) {
+				try { ModScripts.run(a); } catch (Throwable ignored) { }
+			}
 			@Override public void onActivityStarted(Activity a) { }
 			@Override public void onActivityResumed(Activity a) { UiText.apply(a); }
 			@Override public void onActivityPaused(Activity a) { }

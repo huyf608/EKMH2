@@ -289,6 +289,87 @@ public class PatchManager {
 		return true;
 	}
 
+	/** mod 脚本（.js 文件 / json 的 "script" 字段） */
+	public static class Script {
+		public String name;
+		public String code;
+	}
+
+	/** 收集启用 mod 的脚本：json 的 script/scripts + zip 内 .js 文件 */
+	public static List<Script> scripts(Context c) {
+		List<Script> out = new ArrayList<Script>();
+		List<Patch> patches = list(c);
+		for (Patch p : patches) {
+			if (!p.enabled) continue;
+			try {
+				List<String> cfgs = new ArrayList<String>();
+				if (p.isZip) {
+					cfgs = readZipConfigs(c, p);
+					List<String> js = readZipJs(c, p);
+					for (String code : js) {
+						Script s = new Script();
+						s.name = p.key;
+						s.code = code;
+						out.add(s);
+					}
+				} else {
+					String t = content(c, p);
+					if (t != null && !t.isEmpty()) cfgs.add(t);
+				}
+				for (String cfg : cfgs) {
+					try {
+						JSONObject o = new JSONObject(cfg);
+						String sc = o.optString("script", "");
+						if (sc != null && !sc.isEmpty()) {
+							Script s = new Script();
+							s.name = p.key;
+							s.code = sc;
+							out.add(s);
+						}
+						JSONObject scs = o.optJSONObject("scripts");
+						if (scs != null) {
+							java.util.Iterator<String> it = scs.keys();
+							while (it.hasNext()) {
+								String k = it.next();
+								String v = scs.optString(k, "");
+								if (v != null && !v.isEmpty()) {
+									Script s = new Script();
+									s.name = p.key + ":" + k;
+									s.code = v;
+									out.add(s);
+								}
+							}
+						}
+					} catch (Throwable ignored) { }
+				}
+			} catch (Throwable ignored) { }
+		}
+		return out;
+	}
+
+	/** 读 zip 内全部 .js */
+	private static List<String> readZipJs(Context c, Patch p) {
+		List<String> out = new ArrayList<String>();
+		try {
+			java.io.InputStream in = p.builtin ? c.getAssets().open("patches/" + p.asset)
+					: new java.io.FileInputStream(p.file);
+			java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(in);
+			java.util.zip.ZipEntry e;
+			byte[] buf = new byte[4096];
+			while ((e = zis.getNextEntry()) != null) {
+				if (e.isDirectory()) continue;
+				String n = e.getName();
+				if (!n.toLowerCase().endsWith(".js")) continue;
+				java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+				int k;
+				while ((k = zis.read(buf)) > 0) bos.write(buf, 0, k);
+				out.add(new String(bos.toByteArray(), "UTF-8"));
+			}
+			zis.close();
+		} catch (Throwable ignored) { }
+		return out;
+	}
+
 	/** 「排序启动 mod0」：文件名以 mod0 结尾（json/zip），最高优先级且只能存在一个 */
 	public static boolean isMod0(String name) {
 		if (name == null) return false;
