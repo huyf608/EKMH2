@@ -188,6 +188,7 @@ public class PatchManager {
 						p.enabled = c.getSharedPreferences(PREF, 0)
 								.getBoolean(p.key, o.optBoolean("enabled", true));
 					} catch (Throwable ignored) { }
+					if (isMod0(p.key)) p.enabled = true;   // mod0 强制启用，不可取消
 					p.name = "内置 · " + p.name;
 					out.add(p);
 					seen.add(n.toLowerCase());
@@ -235,6 +236,7 @@ public class PatchManager {
 						p.enabled = c.getSharedPreferences(PREF, 0)
 								.getBoolean(p.key, o.optBoolean("enabled", true));
 					} catch (Throwable ignored) { }
+					if (isMod0(p.key)) p.enabled = true;   // mod0 强制启用，不可取消
 					out.add(p);
 				}
 			}
@@ -247,6 +249,7 @@ public class PatchManager {
 	}
 
 	public static void setEnabled(Context c, String key, boolean on) {
+		if (isMod0(key)) on = true;   // 排序启动 mod0 强制启用，不可取消
 		c.getSharedPreferences(PREF, 0).edit().putBoolean(key, on).apply();
 	}
 
@@ -299,7 +302,8 @@ public class PatchManager {
 		for (Patch p : patches) {
 			if (isMod0(p.key)) { mod0 = p; break; }
 		}
-		if (mod0 != null && mod0.enabled) {
+		if (mod0 != null) {
+			mod0.enabled = true;
 			applyOne(c, mod0);
 		}
 

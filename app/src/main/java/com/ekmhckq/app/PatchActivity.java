@@ -180,22 +180,24 @@ public class PatchActivity extends Activity {
 			desc.setTextColor(sub);
 			final CheckBox cb = (CheckBox) row.findViewById(R.id.cb_patch_enable);
 			cb.setChecked(p.enabled);
+			if (PatchManager.isMod0(p.key)) {
+				// 排序启动 mod0 强制启动，不可取消
+				cb.setChecked(true);
+				cb.setEnabled(false);
+				cb.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) { toast("排序启动 mod0 强制启动，不可取消"); }
+				});
+			} else {
 			cb.setOnClickListener(new View.OnClickListener() {
 				@Override public void onClick(View v) {
 					PatchManager.setEnabled(PatchActivity.this, p.key, cb.isChecked());
 					if (cb.isChecked()) {
 						PatchManager.resetApplied(PatchActivity.this, p.key);
-						// 勾选最下面的「UI Mod 示例」后，解锁「补丁修复」入口（之后停用该补丁入口也不消失）
-						if (p.key != null && p.key.endsWith("ui_mod_example.json")) {
-							getSharedPreferences("ekmhckq", 0).edit()
-									.putBoolean("patch_fix_unlocked", true).apply();
-							View fb = findViewById(R.id.patch_fix);
-							if (fb != null) fb.setVisibility(View.VISIBLE);
-						}
 					}
 					toast(cb.isChecked() ? "已启用，重启 App 后生效" : "已停用，重启 App 后生效");
 				}
 			});
+			}
 			row.setBackground(UiTheme.card(this));
 			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
 					LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
