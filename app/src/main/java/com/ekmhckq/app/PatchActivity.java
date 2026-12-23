@@ -66,17 +66,6 @@ public class PatchActivity extends Activity {
 			@Override public void onClick(View v) { refresh(); }
 		});
 
-		TextView template = (TextView) findViewById(R.id.patch_template);
-		template.setTextColor(UiTheme.buttonText(this));
-		template.setBackground(UiTheme.button(this));
-		template.setOnClickListener(new View.OnClickListener() {
-			@Override public void onClick(View v) {
-				java.io.File f = PatchManager.writeTemplate(PatchActivity.this);
-				toast(f == null ? "生成失败（检查存储权限）" : "已生成：" + f.getAbsolutePath());
-				refresh();
-			}
-		});
-
 		refresh();
 		UiTheme.applySystemBars(this);
 	}

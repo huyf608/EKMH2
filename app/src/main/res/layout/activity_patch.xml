@@ -70,15 +70,5 @@
             android:padding="12dp"
             android:text="刷新"
             android:textSize="14sp" />
-
-        <TextView
-            android:id="@+id/patch_template"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:padding="12dp"
-            android:text="生成示例补丁（example.json）"
-            android:textSize="14sp" />
     </LinearLayout>
 </ScrollView>
