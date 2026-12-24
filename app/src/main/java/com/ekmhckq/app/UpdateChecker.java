@@ -26,6 +26,87 @@ public class UpdateChecker {
 	/** 匹配仓库页里的 APK 文件名：EKMHCKQ-1.4.apk 或 EKMHCKQ_1.4.apk 都认 */
 	private static final Pattern APK = Pattern.compile("(EKMHCKQ[-_]([0-9]+(?:\\.[0-9]+)*)\\.apk)");
 
+	/** 最新 Release 的结果 */
+	static class Latest {
+		String version;
+		String url;
+	}
+
+	static final String RELEASES_API = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/releases/latest";
+
+	/** 优先读 GitHub Releases API（正式版在 Release 资产里），失败再回退 version.json / 仓库页面 */
+	static Latest fetchLatest() {
+		Latest r = new Latest();
+		// 1) Releases API
+		try {
+			String json = fetch(RELEASES_API);
+			if (json != null && json.length() > 0) {
+				org.json.JSONObject o = new org.json.JSONObject(json);
+				String tag = o.optString("tag_name", "");
+				String bestVer = null;
+				String bestUrl = null;
+				org.json.JSONArray assets = o.optJSONArray("assets");
+				if (assets != null) {
+					for (int i = 0; i < assets.length(); i++) {
+						org.json.JSONObject a = assets.optJSONObject(i);
+						if (a == null) continue;
+						String name = a.optString("name", "");
+						Matcher m = APK.matcher(name);
+						if (m.find()) {
+							String v = m.group(2);
+							if (bestVer == null || compare(v, bestVer) > 0) {
+								bestVer = v;
+								bestUrl = a.optString("browser_download_url", "");
+							}
+						}
+					}
+				}
+				if (bestVer == null && tag.matches("v?[0-9]+(?:\\.[0-9]+)*")) {
+					bestVer = tag.startsWith("v") ? tag.substring(1) : tag;
+				}
+				if (bestVer != null) {
+					r.version = bestVer;
+					r.url = bestUrl;
+					return r;
+				}
+			}
+		} catch (Throwable ignored) { }
+		// 2) raw version.json
+		try {
+			String vj = fetch(rawBase() + "version.json");
+			if (vj != null && vj.length() > 0) {
+				org.json.JSONObject o = new org.json.JSONObject(vj);
+				String v = o.optString("versionName", o.optString("version", ""));
+				String u = o.optString("url", "");
+				if (!v.isEmpty()) {
+					r.version = v;
+					r.url = u;
+					return r;
+				}
+			}
+		} catch (Throwable ignored) { }
+		// 3) 仓库页面 HTML 旧逻辑
+		try {
+			String html = fetch(repoPage());
+			if (html != null) {
+				String bestVersion = null, bestFile = null;
+				for (Matcher m = APK.matcher(html); m.find(); ) {
+					String v = m.group(2);
+					if (bestVersion == null || compare(v, bestVersion) > 0) {
+						bestVersion = v;
+						bestFile = m.group(1);
+					}
+				}
+				if (bestVersion != null) {
+					r.version = bestVersion;
+					r.url = rawBase() + bestFile;
+					return r;
+				}
+			}
+		} catch (Throwable ignored) { }
+		return r;
+	}
+
 	public interface OnResult {
 		void onUpdate(String version, String downloadUrl);
 	}
@@ -43,24 +124,12 @@ public class UpdateChecker {
 		new Thread(new Runnable() {
 			@Override
 			public void run() {
-				String html = fetch(repoPage());
-				if (html == null) return;
+				Latest l = fetchLatest();
+				if (l.version == null) return;
+				if (compare(l.version, currentVersion(app)) <= 0) return;
+				if (compare(l.version, skipped(app)) <= 0) return;
 
-				String bestVersion = null;
-				String bestFile = null;
-				for (Matcher m = APK.matcher(html); m.find(); ) {
-					String v = m.group(2);
-					if (bestVersion == null || compare(v, bestVersion) > 0) {
-						bestVersion = v;
-						bestFile = m.group(1);
-					}
-				}
-				if (bestVersion == null) return;
-
-				if (compare(bestVersion, currentVersion(app)) <= 0) return;
-				if (compare(bestVersion, skipped(app)) <= 0) return;
-
-				cb.onUpdate(bestVersion, rawBase() + bestFile);
+				cb.onUpdate(l.version, l.url);
 			}
 		}).start();
 	}
@@ -76,26 +145,12 @@ public class UpdateChecker {
 			@Override
 			public void run() {
 				String cur = currentVersion(app);
-				String html = fetch(repoPage());
-				if (html == null) {
+				Latest l = fetchLatest();
+				if (l.version == null) {
 					cb.onResult(false, null, null, cur);
 					return;
 				}
-				String bestVersion = null;
-				String bestFile = null;
-				for (Matcher m = APK.matcher(html); m.find(); ) {
-					String v = m.group(2);
-					if (bestVersion == null || compare(v, bestVersion) > 0) {
-						bestVersion = v;
-						bestFile = m.group(1);
-					}
-				}
-				if (bestVersion == null) {
-					cb.onResult(false, null, null, cur);
-					return;
-				}
-				cb.onResult(compare(bestVersion, cur) > 0, bestVersion,
-						rawBase() + bestFile, cur);
+				cb.onResult(compare(l.version, cur) > 0, l.version, l.url, cur);
 			}
 		}).start();
 	}
