@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 
+@Composable
 @ReadOnlyComposable
 fun isInDarkTheme(): Boolean {
     return when (LocalColorMode.current) {
