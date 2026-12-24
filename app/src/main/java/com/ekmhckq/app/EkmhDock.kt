@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -15,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,48 +49,70 @@ fun installDock(view: ComposeView, dark: Boolean, onSelect: (Int) -> Unit) {
             )
         }
         MiuixTheme(controller = controller) {
-            val backdrop = rememberLayerBackdrop()
+            val ctx = LocalContext.current
+            val prefs = remember { ctx.getSharedPreferences("ekmhckq", 0) }
+            val floating = prefs.getBoolean("dock_floating", true)
+            val blur = prefs.getBoolean("dock_blur", true) && prefs.getBoolean("dock_liquid", true)
+            val labels = listOf(
+                prefs.getString("dock_text_0", "已导入") ?: "已导入",
+                prefs.getString("dock_text_1", "册") ?: "册",
+                prefs.getString("dock_text_2", "导入") ?: "导入",
+                prefs.getString("dock_text_3", "设置") ?: "设置"
+            )
             val icons: List<ImageVector> = listOf(
                 ImageVector.vectorResource(R.drawable.ic_tab_imported),
                 ImageVector.vectorResource(R.drawable.ic_tab_book),
                 ImageVector.vectorResource(R.drawable.ic_tab_import),
                 ImageVector.vectorResource(R.drawable.ic_tab_settings)
             )
-            val labels = listOf("已导入", "册", "导入", "设置")
-            val bottomPadding = WindowInsets.navigationBars.asPaddingValues()
-                .calculateBottomPadding()
-                .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                FloatingBottomBar(
-                    modifier = Modifier.padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
-                    selectedIndex = EkmhDockState.selected,
-                    onSelected = { idx -> EkmhDockState.selected = idx; onSelect(idx) },
-                    backdrop = backdrop,
-                    tabsCount = labels.size,
-                    isBlurEnabled = isRuntimeShaderSupported()
-                ) { activateTab ->
-                    labels.forEachIndexed { index, label ->
-                        FloatingBottomBarItem(
-                            selected = EkmhDockState.selected == index,
-                            onClick = { activateTab(index) },
-                            modifier = Modifier.defaultMinSize(minWidth = 76.dp)
-                        ) {
-                            BottomBarIconContent(
-                                icon = icons[index],
-                                iconPath = null,
-                                contentDescription = label,
-                                tint = MiuixLocalContentColor.current
-                            )
-                            Text(
-                                text = label,
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Visible
-                            )
+                if (floating) {
+                    val backdrop = rememberLayerBackdrop()
+                    val bottomPadding = WindowInsets.navigationBars.asPaddingValues()
+                        .calculateBottomPadding()
+                        .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
+                    FloatingBottomBar(
+                        modifier = Modifier.padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
+                        selectedIndex = EkmhDockState.selected,
+                        onSelected = { idx -> EkmhDockState.selected = idx; onSelect(idx) },
+                        backdrop = backdrop,
+                        tabsCount = labels.size,
+                        isBlurEnabled = blur && isRuntimeShaderSupported()
+                    ) { activateTab ->
+                        labels.forEachIndexed { index, label ->
+                            FloatingBottomBarItem(
+                                selected = EkmhDockState.selected == index,
+                                onClick = { activateTab(index) },
+                                modifier = Modifier.defaultMinSize(minWidth = 76.dp)
+                            ) {
+                                BottomBarIconContent(
+                                    icon = icons[index],
+                                    iconPath = null,
+                                    contentDescription = label,
+                                    tint = MiuixLocalContentColor.current
+                                )
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Visible
+                                )
+                            }
                         }
                     }
+                } else {
+                    val items = labels.mapIndexed { i, l -> GlassDockItem(icons[i], null, l, l) }
+                    GlassDockMiuix(
+                        items = items,
+                        selectedIndex = EkmhDockState.selected,
+                        onSelect = { idx -> EkmhDockState.selected = idx; onSelect(idx) },
+                        backdrop = null,
+                        modifier = Modifier
+                            .padding(horizontal = 24.dp)
+                            .widthIn(max = 400.dp)
+                    )
                 }
             }
         }

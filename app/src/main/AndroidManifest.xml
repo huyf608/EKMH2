@@ -64,6 +64,10 @@
             android:name=".PatchFixActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ThemeSettingsActivity"
+            android:exported="false" />
+
         <!-- 更好的启动动画（内嵌马达触发器） -->
         <activity
             android:name=".MotorActivity"

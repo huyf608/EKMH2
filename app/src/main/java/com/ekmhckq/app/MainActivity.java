@@ -185,7 +185,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 				rowTheme.setBackground(UiTheme.card(this));
 				updateThemeLabel(tvTheme);
 				rowTheme.setOnClickListener(new View.OnClickListener() {
-					@Override public void onClick(View v) { showThemeDialog(tvTheme); }
+					@Override public void onClick(View v) {
+						startActivity(new android.content.Intent(MainActivity.this, ThemeSettingsActivity.class));
+					}
 				});
 			}
 		} catch (Throwable t) {
@@ -2210,6 +2212,13 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 	@Override
 	protected void onResume() {
 		super.onResume();
+		try {
+			if (getSharedPreferences("ekmhckq", 0).getBoolean("theme_dirty", false)) {
+				getSharedPreferences("ekmhckq", 0).edit().putBoolean("theme_dirty", false).apply();
+				recreate();
+				return;
+			}
+		} catch (Throwable ignored) { }
 		if (pageBook != null && pageBook.getVisibility() == View.VISIBLE) loadBooks();
 	}
 
