@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -48,12 +47,6 @@ fun installDock(view: ComposeView, dark: Boolean, onSelect: (Int) -> Unit) {
             )
         }
         MiuixTheme(controller = controller) {
-            // 拖动跨过 tab 时只更新选中外观；停稳后（140ms）再回调真正切页，避免拖动卡顿
-            val pending = EkmhDockState.selected
-            LaunchedEffect(pending) {
-                kotlinx.coroutines.delay(140)
-                onSelect(pending)
-            }
             val backdrop = rememberLayerBackdrop()
             val icons: List<ImageVector> = listOf(
                 ImageVector.vectorResource(R.drawable.ic_tab_imported),
@@ -69,7 +62,7 @@ fun installDock(view: ComposeView, dark: Boolean, onSelect: (Int) -> Unit) {
                 FloatingBottomBar(
                     modifier = Modifier.padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
                     selectedIndex = EkmhDockState.selected,
-                    onSelected = { idx -> EkmhDockState.selected = idx },
+                    onSelected = { idx -> EkmhDockState.selected = idx; onSelect(idx) },
                     backdrop = backdrop,
                     tabsCount = labels.size,
                     isBlurEnabled = isRuntimeShaderSupported()
