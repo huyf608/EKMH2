@@ -38,6 +38,11 @@ public class UpdateChecker {
 		return "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/main/";
 	}
 
+	/** 下载链接改为 GitHub Release 资产（修复原来 raw.githubusercontent 404 的问题） */
+	static String releaseUrl(String version, String file) {
+		return "https://github.com/" + OWNER + "/" + REPO + "/releases/download/v" + version + "/" + file;
+	}
+
 	public static void checkAsync(Context c, OnResult cb) {
 		final Context app = c.getApplicationContext();
 		new Thread(new Runnable() {
@@ -60,7 +65,7 @@ public class UpdateChecker {
 				if (compare(bestVersion, currentVersion(app)) <= 0) return;
 				if (compare(bestVersion, skipped(app)) <= 0) return;
 
-				cb.onUpdate(bestVersion, rawBase() + bestFile);
+				cb.onUpdate(bestVersion, releaseUrl(bestVersion, bestFile));
 			}
 		}).start();
 	}
@@ -95,7 +100,7 @@ public class UpdateChecker {
 					return;
 				}
 				cb.onResult(compare(bestVersion, cur) > 0, bestVersion,
-						rawBase() + bestFile, cur);
+						releaseUrl(bestVersion, bestFile), cur);
 			}
 		}).start();
 	}
