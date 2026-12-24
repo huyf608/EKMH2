@@ -1,20 +1,31 @@
 package com.ekmhckq.app
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ekmhckq.app.ui.component.FloatingBottomBar
+import com.ekmhckq.app.ui.component.FloatingBottomBarItem
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
@@ -24,9 +35,8 @@ object EkmhDockState {
 }
 
 /**
- * 1:1 复刻 SukiSU 的 GlassDockMiuix 底栏：
- * modifier = padding(horizontal = 24.dp).widthIn(max = 400.dp)，
- * 仅把图标/文字换成 EKMH 的（已导入 / 册 / 导入 / 设置）。
+ * 1:1 照搬 SukiSU 的悬浮底栏（FloatingBottomBar + 液态玻璃），
+ * 仅把图标/文字替换为 EKMH 的（已导入 / 册 / 导入 / 设置）。
  */
 fun installDock(view: ComposeView, dark: Boolean, onSelect: (Int) -> Unit) {
     view.setContent {
@@ -37,28 +47,49 @@ fun installDock(view: ComposeView, dark: Boolean, onSelect: (Int) -> Unit) {
             )
         }
         MiuixTheme(controller = controller) {
+            val backdrop = rememberLayerBackdrop()
             val icons: List<ImageVector> = listOf(
                 ImageVector.vectorResource(R.drawable.ic_tab_imported),
                 ImageVector.vectorResource(R.drawable.ic_tab_book),
                 ImageVector.vectorResource(R.drawable.ic_tab_import),
                 ImageVector.vectorResource(R.drawable.ic_tab_settings)
             )
-            val items = listOf(
-                GlassDockItem(icons[0], null, "已导入", "已导入"),
-                GlassDockItem(icons[1], null, "册", "册"),
-                GlassDockItem(icons[2], null, "导入", "导入"),
-                GlassDockItem(icons[3], null, "设置", "设置")
-            )
+            val labels = listOf("已导入", "册", "导入", "设置")
+            val bottomPadding = WindowInsets.navigationBars.asPaddingValues()
+                .calculateBottomPadding()
+                .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                GlassDockMiuix(
-                    items = items,
+                FloatingBottomBar(
+                    modifier = Modifier.padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
                     selectedIndex = EkmhDockState.selected,
-                    onSelect = { idx -> EkmhDockState.selected = idx; onSelect(idx) },
-                    backdrop = null,
-                    modifier = Modifier
-                        .padding(horizontal = 24.dp)
-                        .widthIn(max = 400.dp)
-                )
+                    onSelected = { idx -> EkmhDockState.selected = idx; onSelect(idx) },
+                    backdrop = backdrop,
+                    tabsCount = labels.size,
+                    isBlurEnabled = isRuntimeShaderSupported()
+                ) { activateTab ->
+                    labels.forEachIndexed { index, label ->
+                        FloatingBottomBarItem(
+                            selected = EkmhDockState.selected == index,
+                            onClick = { activateTab(index) },
+                            modifier = Modifier.defaultMinSize(minWidth = 76.dp)
+                        ) {
+                            BottomBarIconContent(
+                                icon = icons[index],
+                                iconPath = null,
+                                contentDescription = label,
+                                tint = MiuixLocalContentColor.current
+                            )
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Visible
+                            )
+                        }
+                    }
+                }
             }
         }
     }

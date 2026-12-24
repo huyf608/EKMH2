@@ -717,7 +717,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 			if (root == null) return;
 			ComposeView cv = new ComposeView(this);
 			LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-					ViewGroup.LayoutParams.MATCH_PARENT, UiTheme.dp(this, 96));
+					ViewGroup.LayoutParams.MATCH_PARENT, UiTheme.dp(this, 120));
 			root.addView(cv, clp);
 			EkmhDockKt.installDock(cv, UiTheme.dark(this), new kotlin.jvm.functions.Function1<Integer, kotlin.Unit>() {
 				@Override public kotlin.Unit invoke(Integer idx) {
