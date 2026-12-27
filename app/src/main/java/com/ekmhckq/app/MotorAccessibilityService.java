@@ -33,6 +33,7 @@ public class MotorAccessibilityService extends AccessibilityService {
 			}
 		} catch (Throwable ignored) { }
 		startAnimWatcher();
+		MotorForegroundWatcher.start(this);
 	}
 
 	private void startAnimWatcher() {
@@ -73,6 +74,8 @@ public class MotorAccessibilityService extends AccessibilityService {
 		// root 模式：由 root watcher 处理，避免重复触发；
 		// 但若 root 已不可用（如改用无障碍/Shizuku adb），残留的 root_mode 标记不能挡住触发
 		if (new File(getFilesDir(), "root_mode").exists() && MotorRootHelper.isRootCached(this)) return;
+		// 有 Shizuku adb/root 权限：交给 MotorForegroundWatcher，用与 root 相同的进程判定
+		if (ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission()) return;
 		if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
 		CharSequence pn = event.getPackageName();
 		if (pn == null) return;
@@ -107,6 +110,7 @@ public class MotorAccessibilityService extends AccessibilityService {
 	public void onDestroy() {
 		connected = false;
 		if (animWatcher != null) animWatcher.interrupt();
+		MotorForegroundWatcher.stop();
 		super.onDestroy();
 	}
 }
