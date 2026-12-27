@@ -55,6 +55,9 @@ public class MotorActivity extends Activity {
 	private android.os.Handler rainbowHandler;
 	private int rainbowPhase = 0;
 	private boolean rainbowRunning = false;
+	private android.os.Handler authRainbowHandler;
+	private int authRainbowPhase = 0;
+	private boolean authRainbowRunning = false;
 	private LinearLayout listBox;
 	private TextView status;
 	private Button rootBtn, accessBtn;
@@ -203,7 +206,41 @@ public class MotorActivity extends Activity {
 		super.onPause();
 		rainbowRunning = false;
 		if (rainbowHandler != null) rainbowHandler.removeCallbacks(rainbowRun);
+		stopAuthRainbow();
 	}
+
+	/** 已授权按钮动态彩色 */
+	private void startAuthRainbow() {
+		if (rootBtn == null) return;
+		if (authRainbowHandler == null) authRainbowHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+		if (!authRainbowRunning) {
+			authRainbowRunning = true;
+			authRainbowHandler.post(authRainbowRun);
+		}
+	}
+
+	private void stopAuthRainbow() {
+		authRainbowRunning = false;
+		if (authRainbowHandler != null) authRainbowHandler.removeCallbacks(authRainbowRun);
+		if (rootBtn != null) {
+			rootBtn.getPaint().setShader(null);
+			rootBtn.invalidate();
+		}
+	}
+
+	private final Runnable authRainbowRun = new Runnable() {
+		@Override public void run() {
+			if (!authRainbowRunning || rootBtn == null) return;
+			authRainbowPhase += 10;
+			if (authRainbowPhase > 300) authRainbowPhase = 0;
+			rootBtn.getPaint().setShader(new android.graphics.LinearGradient(
+					authRainbowPhase - 150, 0, authRainbowPhase, 0,
+					new int[]{0xFFFF1744, 0xFFFF9100, 0xFFFFEA00, 0xFF00E676, 0xFF00B0FF, 0xFFD500F9, 0xFFFF1744},
+					null, android.graphics.Shader.TileMode.MIRROR));
+			rootBtn.invalidate();
+			if (authRainbowHandler != null) authRainbowHandler.postDelayed(this, 40);
+		}
+	};
 
 	private void styleButton(View v) {
 		if (v instanceof Button) {
@@ -279,7 +316,7 @@ public class MotorActivity extends Activity {
 			boolean authorized = MotorRootHelper.isRoot(this)
 					|| (ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission());
 			rootBtn.setEnabled(on && !authorized);
-			rootBtn.setAlpha(authorized ? 0.6f : (on ? 1f : 0.35f));
+			rootBtn.setAlpha(authorized ? 1f : (on ? 1f : 0.35f));
 		}
 		refreshList();
 	}
@@ -309,6 +346,7 @@ public class MotorActivity extends Activity {
 			boolean authorized = root || (ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission());
 			rootBtn.setVisibility(View.VISIBLE);
 			rootBtn.setText(authorized ? "已授权" : "申请授权");
+			if (authorized) startAuthRainbow(); else stopAuthRainbow();
 		}
 	}
 
