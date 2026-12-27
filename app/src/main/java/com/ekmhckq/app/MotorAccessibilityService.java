@@ -93,8 +93,12 @@ public class MotorAccessibilityService extends AccessibilityService {
 
 	private void trigger(long dur, String pkg) {
 		try { ModScripts.runService(this, "trigger", pkg, dur); } catch (Throwable ignored) { }
-		MotorEdgeGlow.show(this, dur);
+		// 先震动；震动进度到 10% 时再显示红晕
 		vibrate(dur, pkg);
+		final long delay = Math.max(0, dur / 10);
+		new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+			@Override public void run() { MotorEdgeGlow.show(MotorAccessibilityService.this, dur); }
+		}, delay);
 	}
 
 	private void vibrate(long dur, String pkg) {

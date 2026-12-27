@@ -120,7 +120,7 @@ fi
 OLDPERF=$(cat "$PERFFILE" 2>/dev/null)
 if [ -n "$OLDPERF" ] && [ "$PERF" = "1" ] && [ "$OLDPERF" != "1" ]; then
 PS="$DIR/$PKG.sh"
-if [ -f "$PS" ]; then sh "$PS" >/dev/null 2>&1; else /system/bin/am start-foreground-service -n com.ekmhckq.app/.MotorOverlayService --ei duration 500 >/dev/null 2>&1; /system/bin/cmd vibrator_manager synced -f oneshot -a 500 255 >/dev/null 2>&1; fi
+if [ -f "$PS" ]; then sh "$PS" >/dev/null 2>&1; else /system/bin/am start-foreground-service -n com.ekmhckq.app/.MotorOverlayService --ei duration 500 --ei delay 50 >/dev/null 2>&1; /system/bin/cmd vibrator_manager synced -f oneshot -a 500 255 >/dev/null 2>&1; fi
 fi
 echo "$PERF" > "$PERFFILE"
 sleep 0.5

@@ -135,16 +135,32 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="震动强度（0-255，留空=默认；随「添加到监听列表」一起保存）"
+                android:text="震动强度（滑动调节 0-255；随「添加到监听列表」一起保存）"
                 android:textSize="14sp" />
 
-            <EditText
-                android:id="@+id/motor_strength"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="number"
-                android:hint="留空 = 系统默认"
-                android:textSize="14sp" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <SeekBar
+                    android:id="@+id/motor_strength_seek"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="255" />
+
+                <TextView
+                    android:id="@+id/motor_strength_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="64dp"
+                    android:gravity="center"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:text="MAX" />
+            </LinearLayout>
 
 
             <Button
@@ -160,6 +176,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="测试边缘红晕动画" />
+
+            <Button
+                android:id="@+id/motor_test_vibrate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="测试震动" />
         </LinearLayout>
 
         <TextView

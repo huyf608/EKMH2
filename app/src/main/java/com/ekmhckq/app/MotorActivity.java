@@ -29,6 +29,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -46,7 +47,14 @@ import java.util.Map;
 /** 更好的启动动画（内嵌自「马达触发器」）：进入指定 App 时触发振动 + 边缘红晕动画 */
 public class MotorActivity extends Activity {
 
-	private EditText etPkg, etDur, etStrength;
+	private EditText etPkg, etDur;
+	private SeekBar strengthSeek;
+	private TextView strengthValue;
+	private int strengthVal = 255;
+	private boolean maxVibDone = false;
+	private android.os.Handler rainbowHandler;
+	private int rainbowPhase = 0;
+	private boolean rainbowRunning = false;
 	private LinearLayout listBox;
 	private TextView status;
 	private Button rootBtn, accessBtn;
@@ -93,9 +101,9 @@ public class MotorActivity extends Activity {
 		etPkg.setHintTextColor(sub);
 		etDur.setTextColor(text);
 		etDur.setHintTextColor(sub);
-		etStrength = (EditText) findViewById(R.id.motor_strength);
-		etStrength.setTextColor(text);
-		etStrength.setHintTextColor(sub);
+		strengthSeek = (SeekBar) findViewById(R.id.motor_strength_seek);
+		strengthValue = (TextView) findViewById(R.id.motor_strength_value);
+		initStrengthSlider();
 		((TextView) findViewById(R.id.motor_strength_label)).setTextColor(text);
 
 		listBox = (LinearLayout) findViewById(R.id.motor_list);
@@ -110,6 +118,7 @@ public class MotorActivity extends Activity {
 		styleButton(findViewById(R.id.motor_pick));
 		styleButton(findViewById(R.id.motor_add));
 		styleButton(findViewById(R.id.motor_test));
+		styleButton(findViewById(R.id.motor_test_vibrate));
 
 		findViewById(R.id.motor_pick).setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { pickApp(); }
@@ -119,6 +128,9 @@ public class MotorActivity extends Activity {
 		});
 		findViewById(R.id.motor_test).setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { testGlow(); }
+		});
+		findViewById(R.id.motor_test_vibrate).setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) { testVibrate(); }
 		});
 		accessBtn.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) {
@@ -186,6 +198,13 @@ public class MotorActivity extends Activity {
 		UiTheme.applySystemBars(this);
 	}
 
+	@Override
+	protected void onPause() {
+		super.onPause();
+		rainbowRunning = false;
+		if (rainbowHandler != null) rainbowHandler.removeCallbacks(rainbowRun);
+	}
+
 	private void styleButton(View v) {
 		if (v instanceof Button) {
 			Button b = (Button) v;
@@ -205,6 +224,7 @@ public class MotorActivity extends Activity {
 		} catch (Throwable ignored) { }
 		refreshStatus();
 		applyTriggerGate();
+		if (strengthVal >= 255) updateStrengthDisplay(strengthVal);
 		try {
 			if (ShizukuHelper.isAvailable() && !ShizukuHelper.hasPermission()) {
 				ShizukuHelper.requestPermission(ShizukuHelper.REQ_CODE);
@@ -244,8 +264,10 @@ public class MotorActivity extends Activity {
 	/** 触发功能全局总开关：关闭时下方全部灰化、不可更改；并显示当前权限来源 */
 	private void applyTriggerGate() {
 		boolean on = MotorRootHelper.isTriggerEnabled(this);
-		int[] ids = { R.id.motor_modeswitch_row, R.id.motor_pkg, R.id.motor_dur, R.id.motor_strength,
-				R.id.motor_pick, R.id.motor_add, R.id.motor_test, R.id.motor_access, R.id.motor_root_btn };
+		int[] ids = { R.id.motor_modeswitch_row, R.id.motor_pkg, R.id.motor_dur,
+				R.id.motor_strength_seek, R.id.motor_strength_value,
+				R.id.motor_pick, R.id.motor_add, R.id.motor_test, R.id.motor_test_vibrate,
+				R.id.motor_access, R.id.motor_root_btn };
 		for (int id : ids) {
 			View v = findViewById(id);
 			if (v == null) continue;
@@ -564,14 +586,8 @@ public class MotorActivity extends Activity {
 		}
 		if (dur <= 0) dur = 500;
 		if (dur > 10000) dur = 10000;
-		// 震动强度（与 APP、时长一起保存）；留空 = -1 默认
-		int amp = -1;
-		if (etStrength != null) {
-			String st = etStrength.getText().toString().trim();
-			if (!st.isEmpty()) {
-				try { amp = Integer.parseInt(st); } catch (Throwable t) { amp = -1; }
-			}
-		}
+		// 震动强度（滑块当前值，与 APP、时长一起保存）
+		int amp = strengthVal;
 		if (amp > 255) amp = 255;
 		if (amp < 0) amp = -1;
 		LinkedHashMap<String, Long> m = MotorTargets.load(this);
@@ -671,23 +687,80 @@ public class MotorActivity extends Activity {
 	}
 
 	private void showStrength() {
-		if (etStrength == null) return;
+		if (strengthSeek == null) return;
 		int amp = MotorRootHelper.getAmplitude(this);
-		etStrength.setText(amp < 0 ? "" : String.valueOf(amp));
+		strengthVal = amp < 0 ? 255 : amp;
+		strengthSeek.setProgress(strengthVal);
+		updateStrengthDisplay(strengthVal);
 	}
 
 	private void saveStrength() {
-		String st = etStrength.getText().toString().trim();
-		int amp = -1;
-		if (!st.isEmpty()) {
-			try { amp = Integer.parseInt(st); } catch (Throwable t) { amp = -1; }
-		}
-		if (amp > 255) amp = 255;
-		if (amp < 0) amp = -1;
-		MotorRootHelper.setAmplitude(this, amp);
-		toast(amp < 0 ? "震动强度已保存：系统默认" : ("震动强度已保存：" + amp));
+		MotorRootHelper.setAmplitude(this, strengthVal);
+		toast("震动强度已保存：" + (strengthVal >= 255 ? "MAX" : String.valueOf(strengthVal)));
 		refreshStatus();
 	}
+
+	/** 震动强度滑块：实时显示值；到最大显示彩色 MAX 并震动一次 */
+	private void initStrengthSlider() {
+		if (strengthSeek == null) return;
+		int saved = MotorRootHelper.getAmplitude(this);
+		strengthVal = saved < 0 ? 255 : saved;
+		strengthSeek.setMax(255);
+		strengthSeek.setProgress(strengthVal);
+		updateStrengthDisplay(strengthVal);
+		strengthSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+			@Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+				strengthVal = progress;
+				updateStrengthDisplay(progress);
+				if (progress >= 255) {
+					if (!maxVibDone) {
+						maxVibDone = true;
+						MotorVibrator.vibrate(MotorActivity.this, 250, 255);
+					}
+				} else {
+					maxVibDone = false;
+				}
+			}
+			@Override public void onStartTrackingTouch(SeekBar sb) { }
+			@Override public void onStopTrackingTouch(SeekBar sb) { }
+		});
+	}
+
+	private void updateStrengthDisplay(int v) {
+		if (strengthValue == null) return;
+		if (v >= 255) {
+			strengthValue.setText("MAX");
+			strengthValue.setTextColor(0xFFFF3D00);
+			if (rainbowHandler == null) rainbowHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+			if (!rainbowRunning) {
+				rainbowRunning = true;
+				rainbowHandler.post(rainbowRun);
+			}
+		} else {
+			rainbowRunning = false;
+			if (rainbowHandler != null) rainbowHandler.removeCallbacks(rainbowRun);
+			strengthValue.getPaint().setShader(null);
+			strengthValue.setText(String.valueOf(v));
+			strengthValue.setTextColor(UiTheme.text(MotorActivity.this));
+		}
+		strengthValue.invalidate();
+	}
+
+	/** MAX 彩色流动（动态变化） */
+	private final Runnable rainbowRun = new Runnable() {
+		@Override public void run() {
+			if (!rainbowRunning || strengthValue == null) return;
+			rainbowPhase += 10;
+			if (rainbowPhase > 300) rainbowPhase = 0;
+			strengthValue.getPaint().setShader(new android.graphics.LinearGradient(
+					rainbowPhase - 150, 0, rainbowPhase, 0,
+					new int[]{0xFFFF1744, 0xFFFF9100, 0xFFFFEA00, 0xFF00E676, 0xFF00B0FF, 0xFFD500F9, 0xFFFF1744},
+					null, android.graphics.Shader.TileMode.MIRROR));
+			strengthValue.invalidate();
+			if (rainbowHandler != null) rainbowHandler.postDelayed(this, 40);
+		}
+	};
+
 
 	private void testGlow() {
 		if (!MotorRootHelper.isTriggerEnabled(this)) {
@@ -705,9 +778,24 @@ public class MotorActivity extends Activity {
 			}
 			return;
 		}
-		long dur = 800;
-		MotorEdgeGlow.show(this, dur);
-		MotorVibrator.vibrate(this, dur, MotorRootHelper.getAmplitude(this));
+		MotorEdgeGlow.show(this, 800);
+	}
+
+	/** 测试震动按钮：按当前时长/滑块强度震动一次 */
+	private void testVibrate() {
+		if (!MotorRootHelper.isTriggerEnabled(this)) {
+			toast("触发功能已关闭，动画/震动已拒绝");
+			return;
+		}
+		long dur = 500;
+		try {
+			String s = etDur.getText().toString().trim();
+			if (!s.isEmpty()) dur = Long.parseLong(s);
+		} catch (Throwable ignored) { }
+		if (dur <= 0) dur = 500;
+		if (dur > 10000) dur = 10000;
+		MotorVibrator.vibrate(this, dur, strengthVal);
+		toast("测试震动：" + dur + "ms / " + (strengthVal >= 255 ? "MAX" : String.valueOf(strengthVal)));
 	}
 
 	private void toggleRoot() {

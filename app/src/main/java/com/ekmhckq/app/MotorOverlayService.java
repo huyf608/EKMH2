@@ -37,8 +37,13 @@ public class MotorOverlayService extends Service {
 			return START_NOT_STICKY;
 		}
 		int duration = 500;
-		if (intent != null) duration = intent.getIntExtra("duration", 500);
+		int delay = 0;
+		if (intent != null) {
+			duration = intent.getIntExtra("duration", 500);
+			delay = intent.getIntExtra("delay", 0);
+		}
 		final int dur = Math.max(50, Math.min(duration, 10000));
+		final int dly = Math.max(0, Math.min(delay, dur));
 		try { ModScripts.runService(this, "overlay", null, dur); } catch (Throwable ignored) { }
 		try {
 			android.app.Notification.Builder b = new android.app.Notification.Builder(this)
@@ -48,13 +53,15 @@ public class MotorOverlayService extends Service {
 			if (Build.VERSION.SDK_INT >= 26) b.setChannelId(CHANNEL);
 			startForeground(1001, b.build());
 		} catch (Throwable ignored) { }
-		MotorEdgeGlow.show(this, dur);
+		new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+			@Override public void run() { MotorEdgeGlow.show(MotorOverlayService.this, dur); }
+		}, dly);
 		new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
 			@Override
 			public void run() {
 				try { stopSelf(); } catch (Throwable ignored) { }
 			}
-		}, dur + 400L);
+		}, dly + dur + 400L);
 		return START_NOT_STICKY;
 	}
 

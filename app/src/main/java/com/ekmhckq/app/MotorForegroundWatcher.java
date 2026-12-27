@@ -86,12 +86,15 @@ public final class MotorForegroundWatcher {
 			tids.put(pkg, tid);
 		}
 		if (trigger) {
-			long dur = targets.get(pkg) == null ? 500L : targets.get(pkg);
+			final long dur = targets.get(pkg) == null ? 500L : targets.get(pkg);
 			try { ModScripts.runService(c, "trigger", pkg, dur); } catch (Throwable ignored) { }
-			MotorEdgeGlow.show(c, dur);
 			int amp = MotorTargets.getAmp(c, pkg);
 			if (amp < 0) amp = MotorRootHelper.getAmplitude(c);
 			MotorVibrator.vibrate(c, dur, amp);
+			final Context ctx = c;
+			new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+				@Override public void run() { MotorEdgeGlow.show(ctx, dur); }
+			}, Math.max(0, dur / 10));
 		}
 	}
 }
