@@ -262,11 +262,6 @@ public class MotorActivity extends Activity {
 		refreshStatus();
 		applyTriggerGate();
 		if (strengthVal >= 255) updateStrengthDisplay(strengthVal);
-		try {
-			if (ShizukuHelper.isAvailable() && !ShizukuHelper.hasPermission()) {
-				ShizukuHelper.requestPermission(ShizukuHelper.REQ_CODE);
-			}
-		} catch (Throwable ignored) { }
 		checkAndActivateRootMode();
 	}
 
