@@ -71,6 +71,24 @@ public class ShizukuHelper {
 		return isAvailable() ? "Shizuku" : "";
 	}
 
+	/** 找到的 root 权限管理器包名（找不到返回 null） */
+	public static String rootManagerPackage(Context c) {
+		String[] pkgs = {"com.sukisu.nova", "me.weishu.kernelsu", "com.topjohnwu.magisk",
+				"me.bmax.apatch", "com.rifsxd.ksunext"};
+		try {
+			android.content.pm.PackageManager pm = c.getPackageManager();
+			for (String p : pkgs) {
+				try { pm.getApplicationInfo(p, 0); return p; } catch (Throwable ignored) { }
+			}
+			for (android.content.pm.ApplicationInfo ai : pm.getInstalledApplications(0)) {
+				String pk = ai.packageName.toLowerCase();
+				if (pk.contains("sukisu") || pk.contains("kernelsu") || pk.contains("magisk") || pk.contains("apatch"))
+					return ai.packageName;
+			}
+		} catch (Throwable ignored) { }
+		return null;
+	}
+
 	/** root 权限管理器名称（SukiSU / Magisk / KernelSU / APatch 等） */
 	public static String rootManagerName(Context c) {
 		String[] pkgs = {"com.sukisu.nova", "me.weishu.kernelsu", "com.topjohnwu.magisk",

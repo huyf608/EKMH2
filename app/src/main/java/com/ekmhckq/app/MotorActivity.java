@@ -142,7 +142,7 @@ public class MotorActivity extends Activity {
 			}
 		});
 		rootBtn.setOnClickListener(new View.OnClickListener() {
-			@Override public void onClick(View v) { toggleRoot(); }
+			@Override public void onClick(View v) { requestAuthorization(); }
 		});
 		// 触发功能总开关（root / 无障碍 共用）
 		findViewById(R.id.motor_switch_row).setBackground(UiTheme.card(this));
@@ -231,14 +231,6 @@ public class MotorActivity extends Activity {
 			}
 		} catch (Throwable ignored) { }
 		checkAndActivateRootMode();
-		if (MotorRootHelper.isRootMode(this)) {
-			new Thread(new Runnable() {
-				@Override public void run() {
-					MotorRootHelper.syncRootScripts(MotorActivity.this);
-					MotorRootHelper.startRootDaemon(MotorActivity.this);
-				}
-			}).start();
-		}
 	}
 
 	private void toast(String s) {
@@ -267,7 +259,7 @@ public class MotorActivity extends Activity {
 		int[] ids = { R.id.motor_modeswitch_row, R.id.motor_pkg, R.id.motor_dur,
 				R.id.motor_strength_seek, R.id.motor_strength_value,
 				R.id.motor_pick, R.id.motor_add, R.id.motor_test, R.id.motor_test_vibrate,
-				R.id.motor_access, R.id.motor_root_btn };
+				R.id.motor_access };
 		for (int id : ids) {
 			View v = findViewById(id);
 			if (v == null) continue;
@@ -282,6 +274,12 @@ public class MotorActivity extends Activity {
 		if (listBox != null) {
 			listBox.setEnabled(on);
 			listBox.setAlpha(on ? 1f : 0.35f);
+		}
+		if (rootBtn != null) {
+			boolean authorized = MotorRootHelper.isRoot(this)
+					|| (ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission());
+			rootBtn.setEnabled(on && !authorized);
+			rootBtn.setAlpha(authorized ? 0.6f : (on ? 1f : 0.35f));
 		}
 		refreshList();
 	}
@@ -306,22 +304,30 @@ public class MotorActivity extends Activity {
 		sb.append("\nRoot：").append(root ? "可用" : "不可用");
 		sb.append("  |  Root 动画触发：").append(rootMode ? "开启" : "关闭");
 		status.setText(sb.toString());
-		if (!root) rootBtn.setVisibility(View.GONE);
-		else {
+		// 授权按钮：已授权显示「已授权」，否则「申请授权」
+		if (rootBtn != null) {
+			boolean authorized = root || (ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission());
 			rootBtn.setVisibility(View.VISIBLE);
-			rootBtn.setText(rootMode ? "关闭 Root 模式动画触发" : "Root 模式动画触发");
+			rootBtn.setText(authorized ? "已授权" : "申请授权");
 		}
 	}
 
-	/** 和原版一致：Root 可用时自动静默开启无障碍；否则按普通状态显示按钮 */
+	/** 权限自动激活：root 可用则启用 root 模式（无提示）；Shizuku adb/root 可自动开启无障碍；否则提示手动开启 */
 	private void checkAndActivateRootMode() {
 		new Thread(new Runnable() {
 			@Override public void run() {
-				final boolean hr = MotorRootHelper.isRoot(MotorActivity.this)
-						|| (ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission());
+				final boolean realRoot = MotorRootHelper.isRoot(MotorActivity.this);
+				final boolean shiz = ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission();
+				if (realRoot && MotorRootHelper.isTriggerEnabled(MotorActivity.this)) {
+					MotorRootHelper.syncRootScripts(MotorActivity.this);
+					MotorRootHelper.enableAnimationAccessibility(MotorActivity.this);
+					MotorRootHelper.startRootDaemon(MotorActivity.this);
+					getSharedPreferences("ekmhckq", 0).edit().putBoolean("motor_root_mode_on", true).apply();
+				}
+				final boolean hasShell = realRoot || shiz;
 				runOnUiThread(new Runnable() {
 					@Override public void run() {
-						if (hr) {
+						if (hasShell) {
 							accessBtn.setVisibility(View.GONE);
 							silentEnableAccessibility();
 						} else {
@@ -346,10 +352,8 @@ public class MotorActivity extends Activity {
 					final boolean ok = MotorAccessibilityService.connected;
 					runOnUiThread(new Runnable() {
 						@Override public void run() {
-							if (ok) {
-								toast("⚡ Root 静默激活成功");
-							} else {
-								toast("Root 注入完毕，但系统未响应，请手动开启一次");
+							if (!ok) {
+								toast("权限已申请，但系统未响应，请手动开启一次无障碍");
 								accessBtn.setVisibility(View.VISIBLE);
 							}
 							refreshStatus();
@@ -798,28 +802,57 @@ public class MotorActivity extends Activity {
 		toast("测试震动：" + dur + "ms / " + (strengthVal >= 255 ? "MAX" : String.valueOf(strengthVal)));
 	}
 
-	private void toggleRoot() {
-		if (!MotorRootHelper.isTriggerEnabled(this)) {
-			toast("触发功能已关闭，请先开启总开关");
-			return;
+
+	/** 申请授权：Shizuku 弹授权 / 打开 root 管理器（KSU、Magisk 等）申请 root */
+	private void requestAuthorization() {
+		try {
+			if (MotorRootHelper.isRoot(this)
+					|| (ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission())) {
+				toast("已授权");
+				refreshStatus();
+				return;
+			}
+			if (ShizukuHelper.isAvailable()) {
+				ShizukuHelper.requestPermission(ShizukuHelper.REQ_CODE);
+				toast("请在 Shizuku 弹窗中允许授权");
+				return;
+			}
+			String rp = ShizukuHelper.rootManagerPackage(this);
+			if (rp != null) {
+				try {
+					Intent i = getPackageManager().getLaunchIntentForPackage(rp);
+					if (i != null) {
+						startActivity(i);
+						toast("请在 " + ShizukuHelper.rootManagerName(this) + " 中授予 Root 权限");
+						return;
+					}
+				} catch (Throwable ignored) { }
+			}
+			if (ShizukuHelper.isInstalled(this)) {
+				try {
+					Intent i = getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api");
+					if (i != null) {
+						startActivity(i);
+						toast("请启动 Shizuku 后返回再点授权");
+						return;
+					}
+				} catch (Throwable ignored) { }
+			}
+			// 其他 root 管理器：直接触发一次 su 授权申请
+			new Thread(new Runnable() {
+				@Override public void run() {
+					final boolean ok = MotorRootHelper.isRoot(MotorActivity.this);
+					runOnUiThread(new Runnable() {
+						@Override public void run() {
+							toast(ok ? "已授权" : "未找到权限管理器（Shizuku / KSU 等）");
+							refreshStatus();
+						}
+					});
+				}
+			}).start();
+		} catch (Throwable t) {
+			toast("申请授权失败");
 		}
-		if (!MotorRootHelper.isRoot(this)) {
-			toast("未获得 root");
-			return;
-		}
-		if (!MotorRootHelper.isRootMode(this)) {
-			MotorRootHelper.syncRootScripts(this);
-			MotorRootHelper.enableAnimationAccessibility(this);
-			MotorRootHelper.startRootDaemon(this);
-			getSharedPreferences("ekmhckq", 0).edit().putBoolean("motor_root_mode_on", true).apply();
-			toast("Root 模式动画触发已开启");
-		} else {
-			MotorRootHelper.clearRootMarker(this);
-			getSharedPreferences("ekmhckq", 0).edit().putBoolean("motor_root_mode_on", false).apply();
-			toast("Root 模式动画触发已关闭");
-		}
-		refreshStatus();
-		playModeSwitchAnim();
 	}
 
 	/** 触发功能重新开启：恢复之前模式（有 root 默认恢复 root 模式；否则走无障碍） */
