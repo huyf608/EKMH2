@@ -198,6 +198,11 @@ public class MotorActivity extends Activity {
 	protected void onResume() {
 		super.onResume();
 		MotorRootHelper.syncEnabledFlag(this);
+		try {
+			if (MotorRootHelper.isRootMode(this) && !MotorRootHelper.isRoot(this)) {
+				MotorRootHelper.clearRootMarker(this);
+			}
+		} catch (Throwable ignored) { }
 		refreshStatus();
 		applyTriggerGate();
 		try {
@@ -290,7 +295,8 @@ public class MotorActivity extends Activity {
 	private void checkAndActivateRootMode() {
 		new Thread(new Runnable() {
 			@Override public void run() {
-				final boolean hr = MotorRootHelper.isRoot(MotorActivity.this);
+				final boolean hr = MotorRootHelper.isRoot(MotorActivity.this)
+						|| (ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission());
 				runOnUiThread(new Runnable() {
 					@Override public void run() {
 						if (hr) {

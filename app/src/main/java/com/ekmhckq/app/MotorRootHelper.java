@@ -144,6 +144,18 @@ public class MotorRootHelper {
 		return ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission() && ShizukuHelper.isRootMode();
 	}
 
+	private static long rootCheckAt = 0;
+	private static boolean rootCheckVal = false;
+
+	/** 带缓存的 isRoot（5 秒），避免无障碍事件里频繁 su */
+	public static boolean isRootCached(Context c) {
+		long now = System.currentTimeMillis();
+		if (now - rootCheckAt < 5000) return rootCheckVal;
+		rootCheckVal = isRoot(c);
+		rootCheckAt = now;
+		return rootCheckVal;
+	}
+
 	public static boolean isRootMode(Context c) {
 		return new File(c.getFilesDir(), "root_mode").exists();
 	}

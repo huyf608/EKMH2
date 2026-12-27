@@ -70,8 +70,9 @@ public class MotorAccessibilityService extends AccessibilityService {
 	public void onAccessibilityEvent(AccessibilityEvent event) {
 		if (event == null) return;
 		if (!MotorRootHelper.isTriggerEnabled(this)) return;
-		// root 模式：由 root watcher 处理，避免重复触发
-		if (new File(getFilesDir(), "root_mode").exists()) return;
+		// root 模式：由 root watcher 处理，避免重复触发；
+		// 但若 root 已不可用（如改用无障碍/Shizuku adb），残留的 root_mode 标记不能挡住触发
+		if (new File(getFilesDir(), "root_mode").exists() && MotorRootHelper.isRootCached(this)) return;
 		if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
 		CharSequence pn = event.getPackageName();
 		if (pn == null) return;
