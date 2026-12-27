@@ -195,7 +195,7 @@ public class MotorRootHelper {
 	}
 
 
-	/** 一键停止（v23）：写 root_stop 停止守护、删 anim_trigger、停服务、移除无障碍 + kill 守护进程 */
+	/** 关闭触发功能：只停止/阻止脚本运行，不清理已生成的脚本与状态（下次开启可立刻恢复） */
 	public static void stopAll(Context c) {
 		try {
 			File dir = c.getFilesDir();
@@ -204,9 +204,9 @@ public class MotorRootHelper {
 		} catch (Throwable ignored) { }
 		try { new File(c.getFilesDir(), "anim_trigger").delete(); } catch (Throwable ignored) { }
 		try { c.stopService(new android.content.Intent(c, MotorOverlayService.class)); } catch (Throwable ignored) { }
-		if (isRoot(c)) {
-			fixAccessibility(c);
-			shellExec(c, "ps -A -o PID,ARGS 2>/dev/null | grep '[c]om.ekmhckq.app/files/root_watch.sh' | while read pid rest; do kill $pid 2>/dev/null; done; rm -f /data/local/tmp/motor_trigger_root.pid /data/local/tmp/motor_trigger_perf_mode; rm -rf /data/local/tmp/motor_trigger_state");
+		boolean canShell = isRoot(c) || (ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission());
+		if (canShell) {
+			shellExec(c, "ps -A -o PID,ARGS 2>/dev/null | grep '[c]om.ekmhckq.app/files/root_watch.sh' | while read pid rest; do kill $pid 2>/dev/null; done; rm -f /data/local/tmp/motor_trigger_root.pid /data/data/com.ekmhckq.app/files/root_stop");
 		}
 	}
 

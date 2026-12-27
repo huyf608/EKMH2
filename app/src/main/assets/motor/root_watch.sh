@@ -47,8 +47,7 @@ lenovo) PERFKEYS="global:performance_mode system:performance_mode global:high_pe
 esac
 while true; do
 if [ -f /data/data/com.ekmhckq.app/files/root_stop ] || [ ! -f /data/data/com.ekmhckq.app/files/root_watch.sh ]; then
-rm -f "$LOCK" "$PERFFILE" /data/local/tmp/motor_trigger_lastpkg /data/data/com.ekmhckq.app/files/root_stop
-rm -rf "$STATEDIR"
+rm -f "$LOCK" /data/data/com.ekmhckq.app/files/root_stop
 exit 0
 fi
 if [ "$(cat /data/data/com.ekmhckq.app/files/motor_enabled 2>/dev/null)" = "0" ]; then
