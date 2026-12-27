@@ -2,6 +2,7 @@ package com.ekmhckq.app;
 
 import android.content.Context;
 import android.os.Build;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -35,6 +36,16 @@ public final class MotorVibrator {
 			if (a < -1) a = -1;
 			boolean hasAmp = false;
 			try { hasAmp = v.hasAmplitudeControl(); } catch (Throwable ignored) { }
+			// 用 ALARM usage：系统「触感反馈」关闭时 USAGE_TOUCH 的震动会被忽略
+			try {
+				VibrationAttributes attrs = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM);
+				if (a >= 0 && hasAmp) {
+					v.vibrate(VibrationEffect.createOneShot(d, a <= 0 ? 1 : a), attrs);
+				} else {
+					v.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE), attrs);
+				}
+				return;
+			} catch (Throwable ignored) { }
 			try {
 				if (a >= 0 && hasAmp) {
 					v.vibrate(VibrationEffect.createOneShot(d, a <= 0 ? 1 : a));
