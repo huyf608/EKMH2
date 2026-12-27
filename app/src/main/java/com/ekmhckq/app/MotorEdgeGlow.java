@@ -52,6 +52,9 @@ public class MotorEdgeGlow {
 									| WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
 									| WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
 							PixelFormat.TRANSLUCENT);
+					// 覆盖挖孔/刘海与系统栏区域，避免边缘（如最左侧）漏覆盖
+					try { lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; } catch (Throwable ignored) { }
+					try { lp.setFitInsetsTypes(0); } catch (Throwable ignored) { }
 					try {
 						wm.addView(v, lp);
 					} catch (Throwable t) {
