@@ -596,41 +596,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 		tv.setText(m + " · " + c + " ›");
 	}
 
-	private void showThemeDialog(final TextView labelTv) {
-		final String[] modes = {"跟随系统", "浅色", "深色"};
-		int cur = UiTheme.themeMode(this);
-		UiDialog.choice(this, "主题模式", modes, cur, "主题色",
-				new Runnable() {
-					@Override
-					public void run() {
-						showThemeColorDialog(labelTv);
-					}
-				},
-				new UiDialog.OnChoice() {
-					@Override
-					public void onChoice(int which) {
-						getSharedPreferences("ekmhckq", 0).edit().putInt("theme_mode", which).apply();
-						updateThemeLabel(labelTv);
-						recreate();
-					}
-				});
-	}
 
-	private void showThemeColorDialog(final TextView labelTv) {
-		final String[] names = {"自动（按风格）", "绿", "蓝", "紫", "橙", "红"};
-		final String[] keys = {"auto", "green", "blue", "purple", "orange", "red"};
-		String cur = getSharedPreferences("ekmhckq", 0).getString("theme_color", "auto");
-		int idx = 0;
-		for (int i = 0; i < keys.length; i++) if (keys[i].equals(cur)) idx = i;
-		UiDialog.choice(this, "主题色", names, idx, new UiDialog.OnChoice() {
-			@Override
-			public void onChoice(int which) {
-				getSharedPreferences("ekmhckq", 0).edit().putString("theme_color", keys[which]).apply();
-				updateThemeLabel(labelTv);
-				recreate();
-			}
-		});
-	}
 
 	private void updateUiStyleLabel(TextView tv) {
 		if (tv == null) return;

@@ -47,7 +47,7 @@ lenovo) PERFKEYS="global:performance_mode system:performance_mode global:high_pe
 esac
 while true; do
 if [ -f /data/data/com.ekmhckq.app/files/root_stop ] || [ ! -f /data/data/com.ekmhckq.app/files/root_watch.sh ]; then
-rm -f "$LOCK" "$PERFFILE" /data/data/com.ekmhckq.app/files/root_stop
+rm -f "$LOCK" "$PERFFILE" /data/local/tmp/motor_trigger_lastpkg /data/data/com.ekmhckq.app/files/root_stop
 rm -rf "$STATEDIR"
 exit 0
 fi
@@ -58,6 +58,13 @@ fi
 PKG=$(dumpsys window 2>/dev/null | grep -m1 -E "mCurrentFocus|mFocusedApp" | sed -E "s#.* u[0-9]+ ([^/]+)/.*#\1#")
 if ! printf '%s' "$PKG" | grep -qE '^[A-Za-z0-9._]+$'; then
 PKG=$(dumpsys activity activities 2>/dev/null | grep -m1 -E "mResumedActivity|ResumedActivity" | sed -nE 's#.* u[0-9]+ ([^/]+)/.*#\1#p')
+fi
+TRIG=0
+LASTFILE=/data/local/tmp/motor_trigger_lastpkg
+LASTPKG=$(cat "$LASTFILE" 2>/dev/null)
+if [ -n "$PKG" ] && [ "$PKG" != "$LASTPKG" ]; then
+if [ -f "$DIR/$PKG.sh" ]; then sh "$DIR/$PKG.sh" >/dev/null 2>&1; TRIG=1; fi
+echo "$PKG" > "$LASTFILE"
 fi
 APPPID=$(pidof com.ekmhckq.app 2>/dev/null); for ap in $APPPID; do echo $ap > /sys/fs/cgroup/cgroup.procs 2>/dev/null; echo -1000 > /proc/$ap/oom_score_adj 2>/dev/null; done;
 for f in "$DIR"/*.sh; do
@@ -72,7 +79,7 @@ LINE=$(dumpsys activity activities 2>/dev/null | grep -E "Task\\{.* A=[0-9]+:$T[
 fi
 TID=$(printf '%s' "$LINE" | sed -n 's/.*#\([0-9][0-9]*\).*/\1/p')
 if [ -n "$TID" ]; then
-if [ "$OLD" != "$TID" ]; then
+if [ "$OLD" != "$TID" ] && [ "$TRIG" = "0" ]; then
 sh "$f" >/dev/null 2>&1
 fi
 echo "$TID" > "$STATE"

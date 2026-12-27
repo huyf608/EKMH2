@@ -136,7 +136,16 @@ public class MotorActivity extends Activity {
 		findViewById(R.id.motor_switch_row).setBackground(UiTheme.card(this));
 		((TextView) findViewById(R.id.tv_motor_enabled)).setTextColor(text);
 		switchEnabled = (Switch) findViewById(R.id.motor_enabled_switch);
+		// 触发功能全局总开关默认关闭（升级后一次性迁移为关闭）
+		try {
+			android.content.SharedPreferences p0 = getSharedPreferences("ekmhckq", 0);
+			if (!p0.getBoolean("motor_gate_v2", false)) {
+				p0.edit().putBoolean("motor_enabled", false).putBoolean("motor_gate_v2", true).apply();
+				MotorRootHelper.syncEnabledFlag(this);
+			}
+		} catch (Throwable ignored) { }
 		switchEnabled.setChecked(MotorRootHelper.isTriggerEnabled(this));
+		applyTriggerGate();
 		switchEnabled.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
 			@Override public void onCheckedChanged(CompoundButton b, boolean checked) {
 				getSharedPreferences("ekmhckq", 0).edit().putBoolean("motor_enabled", checked).apply();
@@ -153,6 +162,7 @@ public class MotorActivity extends Activity {
 					toast("触发功能已关闭：已停止 Root 守护 / 动画 / 无障碍");
 					refreshStatus();
 				}
+				applyTriggerGate();
 			}
 		});
 		// 模式切换震动动画 开关
@@ -189,6 +199,12 @@ public class MotorActivity extends Activity {
 		super.onResume();
 		MotorRootHelper.syncEnabledFlag(this);
 		refreshStatus();
+		applyTriggerGate();
+		try {
+			if (ShizukuHelper.isAvailable() && !ShizukuHelper.hasPermission()) {
+				ShizukuHelper.requestPermission(ShizukuHelper.REQ_CODE);
+			}
+		} catch (Throwable ignored) { }
 		checkAndActivateRootMode();
 		if (MotorRootHelper.isRootMode(this)) {
 			new Thread(new Runnable() {
@@ -220,6 +236,29 @@ public class MotorActivity extends Activity {
 		return false;
 	}
 
+	/** 触发功能全局总开关：关闭时下方全部灰化、不可更改；并显示当前权限来源 */
+	private void applyTriggerGate() {
+		boolean on = MotorRootHelper.isTriggerEnabled(this);
+		int[] ids = { R.id.motor_modeswitch_row, R.id.motor_pkg, R.id.motor_dur, R.id.motor_strength,
+				R.id.motor_pick, R.id.motor_add, R.id.motor_test, R.id.motor_access, R.id.motor_root_btn };
+		for (int id : ids) {
+			View v = findViewById(id);
+			if (v == null) continue;
+			v.setEnabled(on);
+			v.setAlpha(on ? 1f : 0.35f);
+		}
+		View swMode = findViewById(R.id.motor_modeswitch_switch);
+		if (swMode != null) {
+			swMode.setEnabled(on);
+			swMode.setAlpha(on ? 1f : 0.35f);
+		}
+		if (listBox != null) {
+			listBox.setEnabled(on);
+			listBox.setAlpha(on ? 1f : 0.35f);
+		}
+		refreshList();
+	}
+
 	private void refreshStatus() {
 		boolean on = isAccessibilityEnabled();
 		boolean connected = MotorAccessibilityService.connected;
@@ -236,6 +275,7 @@ public class MotorActivity extends Activity {
 		sb.append("\n触发功能：").append(MotorRootHelper.isTriggerEnabled(this) ? "开启（动画/震动正常加载）" : "关闭（动画/震动拒绝加载）");
 		int amp = MotorRootHelper.getAmplitude(this);
 		sb.append("\n震动强度：").append(amp < 0 ? "系统默认" : String.valueOf(amp));
+		sb.append("\n权限状态：").append(MotorRootHelper.permissionSource(this));
 		sb.append("\nRoot：").append(root ? "可用" : "不可用");
 		sb.append("  |  Root 动画触发：").append(rootMode ? "开启" : "关闭");
 		status.setText(sb.toString());
@@ -250,15 +290,7 @@ public class MotorActivity extends Activity {
 	private void checkAndActivateRootMode() {
 		new Thread(new Runnable() {
 			@Override public void run() {
-				boolean hasRoot = false;
-				try {
-					Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", "whoami"});
-					BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
-					String out = r.readLine();
-					int code = p.waitFor();
-					if (code == 0 && out != null && out.trim().equals("root")) hasRoot = true;
-				} catch (Throwable ignored) { }
-				final boolean hr = hasRoot;
+				final boolean hr = MotorRootHelper.isRoot(MotorActivity.this);
 				runOnUiThread(new Runnable() {
 					@Override public void run() {
 						if (hr) {
@@ -277,26 +309,7 @@ public class MotorActivity extends Activity {
 		new Thread(new Runnable() {
 			@Override public void run() {
 				try {
-					String myService = getPackageName() + "/" + MotorAccessibilityService.class.getName();
-					Process p1 = Runtime.getRuntime().exec(new String[]{"su", "-c",
-							"settings get secure enabled_accessibility_services"});
-					BufferedReader r1 = new BufferedReader(new InputStreamReader(p1.getInputStream()));
-					String currentServices = r1.readLine();
-					p1.waitFor();
-					if (currentServices == null) currentServices = "";
-					currentServices = currentServices.trim();
-					String newServices;
-					if (currentServices.isEmpty() || currentServices.equals("null")) {
-						newServices = myService;
-					} else if (!currentServices.contains(myService)) {
-						newServices = currentServices + ":" + myService;
-					} else {
-						newServices = currentServices;
-					}
-					Process p2 = Runtime.getRuntime().exec(new String[]{"su", "-c",
-							"settings put secure enabled_accessibility_services " + newServices
-									+ " && settings put secure accessibility_enabled 1"});
-					p2.waitFor();
+					MotorRootHelper.enableAccessibilityByShell(MotorActivity.this);
 					int retry = 0;
 					while (!MotorAccessibilityService.connected && retry < 10) {
 						Thread.sleep(300);
@@ -355,6 +368,10 @@ public class MotorActivity extends Activity {
 
 	/** 选择要监听的 App：图标 + 搜索 + 多选 + 计数 + 确认（对齐 MainActivity.kt） */
 	private void pickApp() {
+		if (!MotorRootHelper.isTriggerEnabled(this)) {
+			toast("触发功能已关闭，请先开启总开关");
+			return;
+		}
 		try {
 			int userApps = 0;
 			for (ApplicationInfo ai : getPackageManager().getInstalledApplications(0)) {
@@ -524,6 +541,10 @@ public class MotorActivity extends Activity {
 
 	/** 添加监听（支持逗号分隔多个包名 + 重复检测） */
 	private void addTargets() {
+		if (!MotorRootHelper.isTriggerEnabled(this)) {
+			toast("触发功能已关闭，请先开启总开关");
+			return;
+		}
 		String pkgInput = etPkg.getText().toString().trim();
 		String durationStr = etDur.getText().toString().trim();
 		if (pkgInput.isEmpty() || durationStr.isEmpty()) {
@@ -572,6 +593,10 @@ public class MotorActivity extends Activity {
 	}
 
 	private void removeTarget(final String pkg) {
+		if (!MotorRootHelper.isTriggerEnabled(this)) {
+			toast("触发功能已关闭，请先开启总开关");
+			return;
+		}
 		UiDialog.confirm(this, "删除确认",
 				"确定要移除对 " + pkg + " 的监听吗？",
 				"移除", "取消", new Runnable() {
@@ -630,9 +655,11 @@ public class MotorActivity extends Activity {
 					LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
 			lp.topMargin = 8;
 			row.setLayoutParams(lp);
-			row.setOnClickListener(new View.OnClickListener() {
-				@Override public void onClick(View v) { removeTarget(e.getKey()); }
-			});
+			if (MotorRootHelper.isTriggerEnabled(this)) {
+				row.setOnClickListener(new View.OnClickListener() {
+					@Override public void onClick(View v) { removeTarget(e.getKey()); }
+				});
+			}
 			listBox.addView(row);
 		}
 	}
@@ -678,6 +705,10 @@ public class MotorActivity extends Activity {
 	}
 
 	private void toggleRoot() {
+		if (!MotorRootHelper.isTriggerEnabled(this)) {
+			toast("触发功能已关闭，请先开启总开关");
+			return;
+		}
 		if (!MotorRootHelper.isRoot(this)) {
 			toast("未获得 root");
 			return;

@@ -47,9 +47,58 @@ public class MotorRootHelper {
 		}
 	}
 
-	/** 触发功能总开关（默认开启）；root / 无障碍 两种模式共用 */
+	/** 优先 root（su），否则用 Shizuku（adb/root）执行 shell；都不可用返回 null */
+	public static String shellExec(Context c, String cmd) {
+		String out = su(cmd);
+		if (out != null) return out;
+		if (ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission()) return ShizukuHelper.exec(cmd);
+		return null;
+	}
+
+	/** 权限来源：<管理器> root / <管理器> adb / 系统无障碍 / 无权限 */
+	public static String permissionSource(Context c) {
+		try {
+			String out = su("whoami");
+			if (out != null && out.trim().contains("root")) {
+				String rm = ShizukuHelper.rootManagerName(c);
+				return (rm.isEmpty() ? "root" : rm + " root");
+			}
+			if (ShizukuHelper.isAvailable()) {
+				String mgr = ShizukuHelper.managerName(c);
+				if (mgr.isEmpty()) mgr = "Shizuku";
+				if (!ShizukuHelper.hasPermission()) return mgr + "（未授权）";
+				return mgr + (ShizukuHelper.isRootMode() ? " root" : " adb");
+			}
+			try {
+				String cur = android.provider.Settings.Secure.getString(
+						c.getContentResolver(), "enabled_accessibility_services");
+				String svc = c.getPackageName() + "/" + MotorAccessibilityService.class.getName();
+				if (cur != null && cur.contains(svc)) return "系统无障碍";
+			} catch (Throwable ignored) { }
+		} catch (Throwable ignored) { }
+		return "无权限";
+	}
+
+	/** 用 shell（su 或 Shizuku）开启无障碍服务 */
+	public static boolean enableAccessibilityByShell(Context c) {
+		try {
+			String svc = c.getPackageName() + "/" + MotorAccessibilityService.class.getName();
+			String cur = shellExec(c, "settings get secure enabled_accessibility_services");
+			if (cur == null) cur = "";
+			cur = cur.trim();
+			String next;
+			if (cur.isEmpty() || "null".equals(cur)) next = svc;
+			else if (cur.contains(svc)) next = cur;
+			else next = cur + ":" + svc;
+			String r = shellExec(c, "settings put secure enabled_accessibility_services " + next
+					+ " && settings put secure accessibility_enabled 1");
+			return r != null;
+		} catch (Throwable t) { return false; }
+	}
+
+	/** 触发功能总开关（默认关闭）；root / 无障碍 两种模式共用 */
 	public static boolean isTriggerEnabled(Context c) {
-		return c.getSharedPreferences("ekmhckq", 0).getBoolean("motor_enabled", true);
+		return c.getSharedPreferences("ekmhckq", 0).getBoolean("motor_enabled", false);
 	}
 
 	/** 震动强度：0-255；-1 = 系统默认 */
@@ -91,7 +140,8 @@ public class MotorRootHelper {
 
 	public static boolean isRoot(Context c) {
 		String out = su("whoami");
-		return out != null && out.trim().contains("root");
+		if (out != null && out.trim().contains("root")) return true;
+		return ShizukuHelper.isAvailable() && ShizukuHelper.hasPermission() && ShizukuHelper.isRootMode();
 	}
 
 	public static boolean isRootMode(Context c) {
@@ -101,13 +151,13 @@ public class MotorRootHelper {
 	/** 修无障碍服务（空壳状态）+ 允许悬浮窗 + 清 root 标记 */
 	public static boolean fixAccessibility(Context c) {
 		String s = readAssetStr(c, "root_fix.sh");
-		return !s.isEmpty() && su(s) != null;
+		return !s.isEmpty() && shellExec(c, s) != null;
 	}
 
 	/** 开启 root 动画触发（写 root_mode/anim_trigger + 开无障碍） */
 	public static boolean enableAnimationAccessibility(Context c) {
 		String s = readAssetStr(c, "root_enable.sh");
-		return !s.isEmpty() && su(s) != null;
+		return !s.isEmpty() && shellExec(c, s) != null;
 	}
 
 	/** 同步 root 监听脚本（按 targets.txt 生成每个包脚本 + root_watch.sh） */
@@ -120,22 +170,18 @@ public class MotorRootHelper {
 			FileOutputStream fos = new FileOutputStream(f);
 			fos.write(watch.getBytes("UTF-8"));
 			fos.close();
-			su("chmod 666 " + f.getAbsolutePath());
+			shellExec(c, "chmod 666 " + f.getAbsolutePath());
 			String sync = readAssetStr(c, "root_sync.sh");
-			if (!sync.isEmpty()) su(sync);
+			if (!sync.isEmpty()) shellExec(c, sync);
 		} catch (Throwable ignored) { }
 	}
 
 	/** 启动 root 守护线程 */
 	public static boolean startRootDaemon(Context c) {
 		String s = readAssetStr(c, "root_start.sh");
-		return !s.isEmpty() && su(s) != null;
+		return !s.isEmpty() && shellExec(c, s) != null;
 	}
 
-	public static String currentForegroundPackage() {
-		String out = su("dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | sed -E 's#.* u[0-9]+ ([^/]+)/.*#\\1#'");
-		return out == null ? "" : out.trim();
-	}
 
 	/** 一键停止（v23）：写 root_stop 停止守护、删 anim_trigger、停服务、移除无障碍 + kill 守护进程 */
 	public static void stopAll(Context c) {
@@ -148,7 +194,7 @@ public class MotorRootHelper {
 		try { c.stopService(new android.content.Intent(c, MotorOverlayService.class)); } catch (Throwable ignored) { }
 		if (isRoot(c)) {
 			fixAccessibility(c);
-			su("ps -A -o PID,ARGS 2>/dev/null | grep '[c]om.ekmhckq.app/files/root_watch.sh' | while read pid rest; do kill $pid 2>/dev/null; done; rm -f /data/local/tmp/motor_trigger_root.pid /data/local/tmp/motor_trigger_perf_mode; rm -rf /data/local/tmp/motor_trigger_state");
+			shellExec(c, "ps -A -o PID,ARGS 2>/dev/null | grep '[c]om.ekmhckq.app/files/root_watch.sh' | while read pid rest; do kill $pid 2>/dev/null; done; rm -f /data/local/tmp/motor_trigger_root.pid /data/local/tmp/motor_trigger_perf_mode; rm -rf /data/local/tmp/motor_trigger_state");
 		}
 	}
 
