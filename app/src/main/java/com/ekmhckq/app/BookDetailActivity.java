@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** 册的章节列表：可指定看某一章，也可从第一章连续阅读 */
+/** 册的章节列表：可指定看某一章，也可从第一章连续阅读；支持增删章节 */
 public class BookDetailActivity extends Activity {
 
 	private final Handler ui = new Handler(Looper.getMainLooper());
@@ -30,67 +30,74 @@ public class BookDetailActivity extends Activity {
 	private final List<Integer> counts = new ArrayList<Integer>();
 	private BaseAdapter adapter;
 	private Button resumeBtn;
+	private TextView subView;
+	private TextView titleView;
 	private String bookName;
-	private String[] bookDirs;
+	private String[] bookDirs = new String[0];
+	private int bookIndex = -1;
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
 		setContentView(R.layout.activity_book_detail);
 
+		bookIndex = getIntent().getIntExtra("bookIndex", -1);
 		String[] dirs = getIntent().getStringArrayExtra("dirs");
 		String name = getIntent().getStringExtra("title");
 		bookName = name;
 
 		View root = findViewById(R.id.detail_root);
-		TextView title = (TextView) findViewById(R.id.detail_title);
-		TextView sub = (TextView) findViewById(R.id.detail_sub);
+		titleView = (TextView) findViewById(R.id.detail_title);
+		subView = (TextView) findViewById(R.id.detail_sub);
 		Button all = (Button) findViewById(R.id.btn_read_all);
 		Button resume = (Button) findViewById(R.id.btn_resume);
+		Button addBtn = (Button) findViewById(R.id.btn_add_chapter);
 		ListView lv = (ListView) findViewById(R.id.lv_chapters);
 
-		int bg = UiTheme.bg(this);
-		int cText = UiTheme.text(this);
-		int cSub = UiTheme.sub(this);
-		root.setBackgroundColor(bg);
-		title.setTextColor(cText);
-		sub.setTextColor(cSub);
+		root.setBackgroundColor(UiTheme.bg(this));
+		titleView.setTextColor(UiTheme.text(this));
+		subView.setTextColor(UiTheme.sub(this));
 		all.setTextColor(UiTheme.buttonText(this));
 		all.setBackground(UiTheme.button(this));
-		resume.setTextColor(UiTheme.buttonText(this));
+	resume.setTextColor(UiTheme.buttonText(this));
 		resume.setBackground(UiTheme.button(this));
+		if (addBtn != null) {
+			addBtn.setTextColor(UiTheme.buttonText(this));
+			addBtn.setBackground(UiTheme.button(this));
+		}
 		UiTheme.applySystemBars(this);
 
-		title.setText(name == null ? "册" : name);
+		titleView.setText(name == null ? "册" : name);
 
-		if (dirs != null) {
-			for (String d : dirs) {
-				File f = new File(d);
-				if (!f.isDirectory()) continue;
-				chapters.add(f);
-				counts.add(countImages(f));
-			}
-		}
+		if (bookIndex >= 0) loadFromStore();
+		else buildChapters(dirs == null ? new String[0] : dirs);
 
-		sub.setText(chapters.size() + " 章，点击任一章单独阅读");
-
-		final String[] allDirs = new String[chapters.size()];
-		for (int i = 0; i < chapters.size(); i++) allDirs[i] = chapters.get(i).getAbsolutePath();
-		bookDirs = allDirs;
 		resumeBtn = resume;
-
 		refreshResume();
 
 		all.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				Intent i = new Intent(BookDetailActivity.this, ReaderActivity.class);
-				i.putExtra("dirs", allDirs);
+				i.putExtra("dirs", bookDirs);
 				i.putExtra("start", 0);
 				i.putExtra("title", bookName);
 				startActivity(i);
 			}
 		});
+
+		if (addBtn != null) {
+			addBtn.setVisibility(View.VISIBLE);
+			addBtn.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) {
+					if (bookIndex < 0) return;
+					Intent i = new Intent(BookDetailActivity.this, BookPickerActivity.class);
+					i.putExtra("bookIndex", bookIndex);
+					startActivity(i);
+				}
+			});
+		}
 
 		adapter = new BaseAdapter() {
 			@Override
@@ -144,7 +151,7 @@ public class BookDetailActivity extends Activity {
 					@Override
 					public void onClick(View x) {
 						Intent i = new Intent(BookDetailActivity.this, ReaderActivity.class);
-						i.putExtra("dirs", allDirs);
+						i.putExtra("dirs", bookDirs);
 						i.putExtra("start", position);
 						i.putExtra("title", bookName);
 						startActivity(i);
@@ -154,6 +161,60 @@ public class BookDetailActivity extends Activity {
 			}
 		};
 		lv.setAdapter(adapter);
+
+		// 长按章节：从这一册删除（图片保留，回到「已导入」）
+		lv.setOnItemLongClickListener(new android.widget.AdapterView.OnItemLongClickListener() {
+			@Override
+			public boolean onItemLongClick(android.widget.AdapterView<?> p, View v, final int position, long id) {
+				if (bookIndex < 0 || position < 0 || position >= chapters.size()) return true;
+				final File dir = chapters.get(position);
+				UiDialog.confirm(BookDetailActivity.this, "从册中删除这一章？",
+						readName(dir) + "（只从这一册移除，图片仍保留在「已导入」）",
+						"删除", "取消", new Runnable() {
+							@Override public void run() { removeChapter(dir.getAbsolutePath()); }
+						});
+				return true;
+			}
+		});
+	}
+
+	/** 从 BookStore 重新读取当前册（增删章节后调用） */
+	private void loadFromStore() {
+		List<BookStore.Book> books = BookStore.load(this);
+		if (bookIndex < 0 || bookIndex >= books.size()) {
+			finish();
+			return;
+		}
+		BookStore.Book b = books.get(bookIndex);
+		bookName = b.name;
+		titleView.setText(bookName == null ? "册" : bookName);
+		buildChapters(b.dirs.toArray(new String[0]));
+	}
+
+	private void buildChapters(String[] dirs) {
+		chapters.clear();
+		counts.clear();
+		for (String d : dirs) {
+			File f = new File(d);
+			if (!f.isDirectory()) continue;
+			chapters.add(f);
+			counts.add(countImages(f));
+		}
+		String[] all = new String[chapters.size()];
+		for (int i = 0; i < chapters.size(); i++) all[i] = chapters.get(i).getAbsolutePath();
+		bookDirs = all;
+		subView.setText(chapters.size() + " 章，点击任一章单独阅读；长按可删除章节");
+		if (adapter != null) adapter.notifyDataSetChanged();
+		refreshResume();
+	}
+
+	private void removeChapter(String path) {
+		List<BookStore.Book> books = BookStore.load(this);
+		if (bookIndex < 0 || bookIndex >= books.size()) return;
+		BookStore.Book b = books.get(bookIndex);
+		b.dirs.remove(path);
+		BookStore.save(this, books);
+		loadFromStore();
 	}
 
 	/** 刷新「从上次阅读开始」按钮 */
@@ -190,6 +251,7 @@ public class BookDetailActivity extends Activity {
 	@Override
 	protected void onResume() {
 		super.onResume();
+		if (bookIndex >= 0) loadFromStore();
 		refreshResume();
 	}
 

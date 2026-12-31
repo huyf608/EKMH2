@@ -1842,6 +1842,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 				Intent i = new Intent(MainActivity.this, BookDetailActivity.class);
 				i.putExtra("dirs", b.dirs.toArray(new String[0]));
 				i.putExtra("title", b.name);
+				i.putExtra("bookIndex", pos);
 				startActivity(i);
 			}
 		});
@@ -2186,6 +2187,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 			}
 		} catch (Throwable ignored) { }
 		if (pageBook != null && pageBook.getVisibility() == View.VISIBLE) loadBooks();
+		if (pageImported != null && pageImported.getVisibility() == View.VISIBLE) loadImages();
 	}
 
 	@Override

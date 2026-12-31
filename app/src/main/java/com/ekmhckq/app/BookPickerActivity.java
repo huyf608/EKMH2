@@ -45,6 +45,8 @@ public class BookPickerActivity extends Activity {
 	private final ExecutorService pool = Executors.newFixedThreadPool(2);
 	private BaseAdapter adapter;
 	private Button done;
+	private int appendIndex = -1;
+	private boolean appendMode = false;
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -52,6 +54,13 @@ public class BookPickerActivity extends Activity {
 		setContentView(R.layout.activity_book_picker);
 
 		applyTheme();
+
+		appendIndex = getIntent().getIntExtra("bookIndex", -1);
+		appendMode = appendIndex >= 0;
+		if (appendMode) {
+			TextView hint = (TextView) findViewById(R.id.picker_hint);
+			if (hint != null) hint.setText("选择要添加到这一册的章节，再点「完成」");
+		}
 
 		ListView list = (ListView) findViewById(R.id.lv_pick);
 		done = (Button) findViewById(R.id.btn_done);
@@ -68,7 +77,8 @@ public class BookPickerActivity extends Activity {
 		done.setOnClickListener(new View.OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				askName();
+				if (appendMode) appendToBook();
+				else askName();
 			}
 		});
 		updateDone();
@@ -92,11 +102,15 @@ public class BookPickerActivity extends Activity {
 			@Override
 			public void run() {
 				final List<Meta> out = new ArrayList<Meta>();
+				// 已被合成册引用的章节不再出现在选择列表中
+				java.util.Set<String> used = new java.util.HashSet<String>();
+				for (BookStore.Book b : BookStore.load(BookPickerActivity.this)) used.addAll(b.dirs);
 				File root = new File(getFilesDir(), "imported");
 				File[] ds = root.listFiles();
 				if (ds != null) {
 					List<File> all = new ArrayList<File>();
 					for (File d : ds) {
+						if (used.contains(d.getAbsolutePath())) continue;
 						File[] fs = d.listFiles();
 						if (fs == null) continue;
 						for (File f : fs) {
@@ -144,8 +158,30 @@ public class BookPickerActivity extends Activity {
 	}
 
 	private void updateDone() {
-		done.setText(order.isEmpty() ? "完成" : "完成（已选 " + order.size() + " 章）");
+		if (appendMode)
+			done.setText(order.isEmpty() ? "添加" : "添加（已选 " + order.size() + " 章）");
+		else
+			done.setText(order.isEmpty() ? "完成" : "完成（已选 " + order.size() + " 章）");
 		done.setEnabled(!order.isEmpty());
+	}
+
+	/** 添加章节到已有册（a+b） */
+	private void appendToBook() {
+		List<BookStore.Book> books = BookStore.load(this);
+		if (appendIndex < 0 || appendIndex >= books.size()) {
+			Toast.makeText(this, "册已不存在", Toast.LENGTH_SHORT).show();
+			finish();
+			return;
+		}
+		BookStore.Book b = books.get(appendIndex);
+		int added = 0;
+		for (int idx : order) {
+			String path = metas.get(idx).dir.getAbsolutePath();
+			if (!b.dirs.contains(path)) { b.dirs.add(path); added++; }
+		}
+		BookStore.save(this, books);
+		Toast.makeText(this, "已添加 " + added + " 章", Toast.LENGTH_SHORT).show();
+		finish();
 	}
 
 	private void askName() {

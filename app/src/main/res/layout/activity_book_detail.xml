@@ -41,6 +41,15 @@
         android:textAllCaps="false"
         android:textSize="14sp" />
 
+    <Button
+        android:id="@+id/btn_add_chapter"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_marginTop="12dp"
+        android:text="增加章节"
+        android:textAllCaps="false"
+        android:textSize="14sp" />
+
     <ListView
         android:id="@+id/lv_chapters"
         android:layout_width="match_parent"
