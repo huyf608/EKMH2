@@ -50,17 +50,17 @@ public class UiDialog {
 			box.setOrientation(android.widget.LinearLayout.VERTICAL);
 			sv.addView(box);
 			for (int i = 0; i < items.length; i++) {
-				android.widget.CheckBox cb = new android.widget.CheckBox(c);
-				cb.setText(items[i]);
-				cb.setTextColor(UiTheme.text(c));
-				cb.setChecked(checked[i]);
+				android.widget.CheckBox ck = new android.widget.CheckBox(c);
+				ck.setText(items[i]);
+				ck.setTextColor(UiTheme.text(c));
+				ck.setChecked(checked[i]);
 				final int pos = i;
-				cb.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+				ck.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
 					@Override public void onCheckedChanged(android.widget.CompoundButton b, boolean isChecked) {
 						checked[pos] = isChecked;
 					}
 				});
-				box.addView(cb);
+				box.addView(ck);
 			}
 			parent.addView(sv, idx);
 		}
