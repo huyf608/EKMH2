@@ -23,6 +23,69 @@ public class UiDialog {
 		void onChoice(int index);
 	}
 
+	public interface OnMulti {
+		void onMulti(boolean[] checked);
+	}
+
+	/** 标题 + 多选列表 + 取消/确定（圆角卡片，与 App 其他弹窗一致） */
+	public static void multiSelect(Context c, String title, String[] items, final boolean[] checked,
+								   String okText, String cancelText, final OnMulti cb) {
+		final Activity a = (Activity) c;
+		final android.app.Dialog d = new android.app.Dialog(a);
+		d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+		View v = a.getLayoutInflater().inflate(R.layout.dialog_confirm, null);
+
+		v.findViewById(R.id.confirm_card).setBackground(UiTheme.card(c));
+		TextView t = (TextView) v.findViewById(R.id.confirm_title);
+		t.setText(title);
+		t.setTextColor(UiTheme.text(c));
+
+		TextView msg = (TextView) v.findViewById(R.id.confirm_msg);
+		android.view.ViewParent vp = msg.getParent();
+		if (vp instanceof ViewGroup) {
+			ViewGroup parent = (ViewGroup) vp;
+			int idx = parent.indexOfChild(msg);
+			android.widget.ScrollView sv = new android.widget.ScrollView(c);
+			android.widget.LinearLayout box = new android.widget.LinearLayout(c);
+			box.setOrientation(android.widget.LinearLayout.VERTICAL);
+			sv.addView(box);
+			for (int i = 0; i < items.length; i++) {
+				android.widget.CheckBox cb = new android.widget.CheckBox(c);
+				cb.setText(items[i]);
+				cb.setTextColor(UiTheme.text(c));
+				cb.setChecked(checked[i]);
+				final int pos = i;
+				cb.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+					@Override public void onCheckedChanged(android.widget.CompoundButton b, boolean isChecked) {
+						checked[pos] = isChecked;
+					}
+				});
+				box.addView(cb);
+			}
+			parent.addView(sv, idx);
+		}
+		msg.setVisibility(View.GONE);
+
+		TextView cancel = (TextView) v.findViewById(R.id.confirm_cancel);
+		cancel.setText(cancelText == null ? "取消" : cancelText);
+		cancel.setTextColor(UiTheme.sub(c));
+		cancel.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View x) { d.dismiss(); }
+		});
+
+		TextView ok = (TextView) v.findViewById(R.id.confirm_ok);
+		ok.setText(okText);
+		ok.setTextColor(UiTheme.accent(c));
+		ok.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View x) {
+				d.dismiss();
+				if (cb != null) cb.onMulti(checked);
+			}
+		});
+
+		show(a, d, v);
+	}
+
 	/** 标题 + 输入框 + 取消/保存 */
 	public static void input(Context c, String title, String hint, String initial,
 							 String okText, final OnText cb) {

@@ -226,31 +226,22 @@ public class BookDetailActivity extends Activity {
 		final String[] names = new String[chapters.size()];
 		for (int i = 0; i < chapters.size(); i++) names[i] = readName(chapters.get(i));
 		final boolean[] checked = new boolean[chapters.size()];
-		android.app.AlertDialog.Builder b = UiDialog.builder(this);
-		b.setTitle("选择要从这一册移除的章节");
-		b.setMultiChoiceItems(names, checked, new android.content.DialogInterface.OnMultiChoiceClickListener() {
-			@Override public void onClick(android.content.DialogInterface d, int which, boolean isChecked) {
-				checked[which] = isChecked;
-			}
-		});
-		b.setNegativeButton("取消", null);
-		b.setPositiveButton("移除所选", new android.content.DialogInterface.OnClickListener() {
-			@Override public void onClick(android.content.DialogInterface d, int which) {
-				List<BookStore.Book> books = BookStore.load(BookDetailActivity.this);
-				if (bookIndex < 0 || bookIndex >= books.size()) return;
-				BookStore.Book bk = books.get(bookIndex);
-				int removed = 0;
-				for (int i = 0; i < chapters.size(); i++) {
-					if (checked[i] && bk.dirs.remove(chapters.get(i).getAbsolutePath())) removed++;
-				}
-				BookStore.save(BookDetailActivity.this, books);
-				loadFromStore();
-				android.widget.Toast.makeText(BookDetailActivity.this,
-						"已移除 " + removed + " 章", android.widget.Toast.LENGTH_SHORT).show();
-			}
-		});
-		android.app.AlertDialog dlg = b.create();
-		UiDialog.show(dlg, this);
+		UiDialog.multiSelect(this, "选择要从这一册移除的章节", names, checked, "移除所选", "取消",
+				new UiDialog.OnMulti() {
+					@Override public void onMulti(boolean[] c) {
+						List<BookStore.Book> books = BookStore.load(BookDetailActivity.this);
+						if (bookIndex < 0 || bookIndex >= books.size()) return;
+						BookStore.Book bk = books.get(bookIndex);
+						int removed = 0;
+						for (int i = 0; i < chapters.size(); i++) {
+							if (c[i] && bk.dirs.remove(chapters.get(i).getAbsolutePath())) removed++;
+						}
+						BookStore.save(BookDetailActivity.this, books);
+						loadFromStore();
+						android.widget.Toast.makeText(BookDetailActivity.this,
+								"已移除 " + removed + " 章", android.widget.Toast.LENGTH_SHORT).show();
+					}
+				});
 	}
 
 	private void confirmRemoveSingle(int position) {
