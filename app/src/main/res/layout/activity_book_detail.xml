@@ -41,14 +41,31 @@
         android:textAllCaps="false"
         android:textSize="14sp" />
 
-    <Button
-        android:id="@+id/btn_add_chapter"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="46dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:text="增加章节"
-        android:textAllCaps="false"
-        android:textSize="14sp" />
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btn_add_chapter"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:text="增加章节"
+            android:textAllCaps="false"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btn_remove_chapter"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:text="减少章节"
+            android:textAllCaps="false"
+            android:textSize="14sp" />
+    </LinearLayout>
 
     <ListView
         android:id="@+id/lv_chapters"

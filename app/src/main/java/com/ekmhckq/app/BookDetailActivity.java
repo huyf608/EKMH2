@@ -35,6 +35,7 @@ public class BookDetailActivity extends Activity {
 	private String bookName;
 	private String[] bookDirs = new String[0];
 	private int bookIndex = -1;
+	private Button removeBtn;
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -52,6 +53,7 @@ public class BookDetailActivity extends Activity {
 		Button all = (Button) findViewById(R.id.btn_read_all);
 		Button resume = (Button) findViewById(R.id.btn_resume);
 		Button addBtn = (Button) findViewById(R.id.btn_add_chapter);
+		removeBtn = (Button) findViewById(R.id.btn_remove_chapter);
 		ListView lv = (ListView) findViewById(R.id.lv_chapters);
 
 		root.setBackgroundColor(UiTheme.bg(this));
@@ -64,6 +66,10 @@ public class BookDetailActivity extends Activity {
 		if (addBtn != null) {
 			addBtn.setTextColor(UiTheme.buttonText(this));
 			addBtn.setBackground(UiTheme.button(this));
+		}
+		if (removeBtn != null) {
+			removeBtn.setTextColor(UiTheme.buttonText(this));
+			removeBtn.setBackground(UiTheme.button(this));
 		}
 		UiTheme.applySystemBars(this);
 
@@ -96,6 +102,14 @@ public class BookDetailActivity extends Activity {
 					i.putExtra("bookIndex", bookIndex);
 					startActivity(i);
 				}
+			});
+		}
+
+		if (removeBtn != null) {
+			removeBtn.setVisibility(View.VISIBLE);
+			removeBtn.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View v) { showRemoveChapters(); }
 			});
 		}
 
@@ -167,12 +181,7 @@ public class BookDetailActivity extends Activity {
 			@Override
 			public boolean onItemLongClick(android.widget.AdapterView<?> p, View v, final int position, long id) {
 				if (bookIndex < 0 || position < 0 || position >= chapters.size()) return true;
-				final File dir = chapters.get(position);
-				UiDialog.confirm(BookDetailActivity.this, "从册中删除这一章？",
-						readName(dir) + "（只从这一册移除，图片仍保留在「已导入」）",
-						"删除", "取消", new Runnable() {
-							@Override public void run() { removeChapter(dir.getAbsolutePath()); }
-						});
+				confirmRemoveSingle(position);
 				return true;
 			}
 		});
@@ -206,6 +215,51 @@ public class BookDetailActivity extends Activity {
 		subView.setText(chapters.size() + " 章，点击任一章单独阅读；长按可删除章节");
 		if (adapter != null) adapter.notifyDataSetChanged();
 		refreshResume();
+	}
+
+	/** 减少章节：多选章节后从这一册移除（图片保留，回到「已导入」） */
+	private void showRemoveChapters() {
+		if (bookIndex < 0 || chapters.isEmpty()) {
+			android.widget.Toast.makeText(this, "这一册没有章节", android.widget.Toast.LENGTH_SHORT).show();
+			return;
+		}
+		final String[] names = new String[chapters.size()];
+		for (int i = 0; i < chapters.size(); i++) names[i] = readName(chapters.get(i));
+		final boolean[] checked = new boolean[chapters.size()];
+		android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this);
+		b.setTitle("选择要从这一册移除的章节");
+		b.setMultiChoiceItems(names, checked, new android.content.DialogInterface.OnMultiChoiceClickListener() {
+			@Override public void onClick(android.content.DialogInterface d, int which, boolean isChecked) {
+				checked[which] = isChecked;
+			}
+		});
+		b.setNegativeButton("取消", null);
+		b.setPositiveButton("移除所选", new android.content.DialogInterface.OnClickListener() {
+			@Override public void onClick(android.content.DialogInterface d, int which) {
+				List<BookStore.Book> books = BookStore.load(BookDetailActivity.this);
+				if (bookIndex < 0 || bookIndex >= books.size()) return;
+				BookStore.Book bk = books.get(bookIndex);
+				int removed = 0;
+				for (int i = 0; i < chapters.size(); i++) {
+					if (checked[i] && bk.dirs.remove(chapters.get(i).getAbsolutePath())) removed++;
+				}
+				BookStore.save(BookDetailActivity.this, books);
+				loadFromStore();
+				android.widget.Toast.makeText(BookDetailActivity.this,
+						"已移除 " + removed + " 章", android.widget.Toast.LENGTH_SHORT).show();
+			}
+		});
+		b.show();
+	}
+
+	private void confirmRemoveSingle(int position) {
+		if (position < 0 || position >= chapters.size()) return;
+		final File dir = chapters.get(position);
+		UiDialog.confirm(BookDetailActivity.this, "从册中删除这一章？",
+				readName(dir) + "（只从这一册移除，图片仍保留在「已导入」）",
+				"删除", "取消", new Runnable() {
+					@Override public void run() { removeChapter(dir.getAbsolutePath()); }
+				});
 	}
 
 	private void removeChapter(String path) {
