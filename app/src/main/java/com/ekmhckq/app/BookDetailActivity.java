@@ -226,7 +226,7 @@ public class BookDetailActivity extends Activity {
 		final String[] names = new String[chapters.size()];
 		for (int i = 0; i < chapters.size(); i++) names[i] = readName(chapters.get(i));
 		final boolean[] checked = new boolean[chapters.size()];
-		android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this);
+		android.app.AlertDialog.Builder b = UiDialog.builder(this);
 		b.setTitle("选择要从这一册移除的章节");
 		b.setMultiChoiceItems(names, checked, new android.content.DialogInterface.OnMultiChoiceClickListener() {
 			@Override public void onClick(android.content.DialogInterface d, int which, boolean isChecked) {
@@ -249,7 +249,8 @@ public class BookDetailActivity extends Activity {
 						"已移除 " + removed + " 章", android.widget.Toast.LENGTH_SHORT).show();
 			}
 		});
-		b.show();
+		android.app.AlertDialog dlg = b.create();
+		UiDialog.show(dlg, this);
 	}
 
 	private void confirmRemoveSingle(int position) {
