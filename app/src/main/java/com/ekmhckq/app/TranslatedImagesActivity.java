@@ -262,10 +262,15 @@ public class TranslatedImagesActivity extends Activity {
 						for (int i = 0; i < c.length; i++) if (c[i]) sel.add(dirs.get(i));
 						if (sel.isEmpty()) return;
 						UiDialog.confirm(TranslatedImagesActivity.this, "确认清理",
-								"将删除选中的 " + sel.size() + " 个章节的翻译缓存；未保存的译文图片将消失且不可恢复（已保存到 Download/DSH-Go/已翻译图片 的不受影响）。",
+								"将删除选中的 " + sel.size() + " 个章节的翻译缓存（含未保存的译文与 未保存xxx章节.zip）；未保存内容将消失且不可恢复；已保存到 App 私有目录的 已保存xxx章节.zip 不受影响。",
 								"清理", "取消", new Runnable() {
 									@Override public void run() {
-										for (File d : sel) TranslatedImages.deleteDir(d);
+										for (File d : sel) {
+											TranslatedImages.deleteDir(d);
+											if (!TranslatedImages.isSaved(TranslatedImagesActivity.this, d.getName())) {
+												TranslatedImages.pendingZip(TranslatedImagesActivity.this, d.getName()).delete();
+											}
+										}
 										refresh();
 										Toast.makeText(TranslatedImagesActivity.this,
 												"已清理 " + sel.size() + " 个章节的翻译缓存", Toast.LENGTH_SHORT).show();
