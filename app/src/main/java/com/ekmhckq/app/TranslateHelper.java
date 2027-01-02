@@ -131,61 +131,52 @@ public class TranslateHelper {
 			work = Bitmap.createScaledBitmap(src, (int) (w * scale), (int) (h * scale), true);
 		}
 
-		// 识别率拉满：高清放大 + 多候选（原图 / Otsu 二值化）取识别中文字数最多的结果
+		boolean fast = false;
+		try { fast = UiTheme.fastMode(ctx); } catch (Throwable ignored) { }
+		// 识别率拉满：高清 + 多候选（原图/Otsu 二值化；高性能模式再多试 2000px 尺度）取中文字数最多
+		float[] targets = fast ? new float[]{3000f, 2000f} : new float[]{3000f};
 		float ocrScale = 1f;
-		Bitmap ocrBase = work;
-		Bitmap ocrBin = null;
-		{
+		int candW = work.getWidth(), candH = work.getHeight();
+		Bitmap chosen = null;
+		List<Text.TextBlock> blocks = new ArrayList<Text.TextBlock>();
+		int rot = 0, lines = 0, score = -1;
+		for (float target : targets) {
+			float sc = 1f;
+			Bitmap base = work;
 			int mw = Math.max(work.getWidth(), work.getHeight());
-			if (mw > 0 && mw < 3000) {
-				ocrScale = 3000f / mw;
-				if (ocrScale > 4f) ocrScale = 4f;
-				ocrBase = Bitmap.createScaledBitmap(work,
-						(int) (work.getWidth() * ocrScale), (int) (work.getHeight() * ocrScale), true);
+			if (mw > 0 && mw < target) {
+				sc = target / mw;
+				if (sc > 4f) sc = 4f;
+				base = Bitmap.createScaledBitmap(work,
+						(int) (work.getWidth() * sc), (int) (work.getHeight() * sc), true);
 			}
-			ocrBin = binarizeOtsu(ocrBase);
-		}
-		List<Text.TextBlock> blocks = recognize(zh, ocrBase, 1);
-		int rot = 0;
-		int lines = countLines(blocks);
-		int score = cjkScore(blocks);
-		if (ocrBin != null) {
-			List<Text.TextBlock> b2 = recognize(zh, ocrBin, 1);
-			int sc2 = cjkScore(b2);
-			if (sc2 > score) {
-				blocks = b2;
-				lines = countLines(b2);
-				score = sc2;
-			}
-		}
-		Bitmap ocrBmp = ocrBase;
-		// 仅当原方向没有任何文字时，才用旋转 90/270° 的方式尝试竖排
-		if (lines == 0) {
-			for (int deg : new int[]{90, 270}) {
-				Bitmap rb = rotate(ocrBase, deg);
-				List<Text.TextBlock> b2 = recognize(zh, rb, 1);
-				int n = countLines(b2);
-				if (n > lines) {
-					blocks = b2;
-					lines = n;
-					rot = deg;
+			Bitmap bin = binarizeOtsu(base);
+			for (int variant = 0; variant < 2; variant++) {
+				Bitmap cand = variant == 0 ? base : bin;
+				if (cand == null) continue;
+				int cw = cand.getWidth(), ch = cand.getHeight();
+				List<Text.TextBlock> b = recognize(zh, cand, 1);
+				int cs = cjkScore(b);
+				int cl = countLines(b);
+				if (cs > score || (cs == score && lines == 0 && cl > 0)) {
+					score = cs; blocks = b; lines = cl; rot = 0;
+					ocrScale = sc; chosen = cand; candW = cw; candH = ch;
 				}
-			}
-			// 竖排再试二值化旋转图
-			if (lines == 0 && ocrBin != null) {
-				for (int deg : new int[]{90, 270}) {
-					Bitmap rb = rotate(ocrBin, deg);
-					List<Text.TextBlock> b2 = recognize(zh, rb, 1);
-					int n = countLines(b2);
-					if (n > lines) {
-						blocks = b2;
-						lines = n;
-						rot = deg;
-						ocrBmp = ocrBin;
+				if (cl == 0) {
+					for (int deg : new int[]{90, 270}) {
+						Bitmap rb = rotate(cand, deg);
+						List<Text.TextBlock> rb2 = recognize(zh, rb, 1);
+						int rs = cjkScore(rb2);
+						int rl = countLines(rb2);
+						if (rs > score) {
+							score = rs; blocks = rb2; lines = rl; rot = deg;
+							ocrScale = sc; chosen = rb; candW = cw; candH = ch;
+						}
 					}
 				}
 			}
 		}
+		Bitmap ocrBmp = chosen == null ? work : chosen;
 		log("识别：中文 " + (rot == 0 ? "横排（左→右）" : "竖排（上→下，" + rot + "°）") + " " + lines + " 行");
 
 		Bitmap out = work.copy(Bitmap.Config.ARGB_8888, true);
@@ -222,10 +213,7 @@ public class TranslateHelper {
 					Rect box = line.getBoundingBox();
 					if (box == null) box = unionElements(line);
 					if (box == null || box.width() < 6 || box.height() < 6) continue;
-					if (rot != 0) {
-						if (ocrBmp == ocrBase) box = unrotate(box, rot, ocrBase.getWidth(), ocrBase.getHeight());
-						else box = unrotate(box, rot, ocrBin.getWidth(), ocrBin.getHeight());
-					}
+					if (rot != 0) box = unrotate(box, rot, candW, candH);
 					if (ocrScale != 1f) {
 						box = new Rect((int) (box.left / ocrScale), (int) (box.top / ocrScale),
 								(int) (box.right / ocrScale), (int) (box.bottom / ocrScale));
@@ -234,11 +222,8 @@ public class TranslateHelper {
 				}
 			}
 		}
-		if (ocrBase != work) {
-			try { ocrBase.recycle(); } catch (Throwable ignored) { }
-		}
-		if (ocrBin != null) {
-			try { ocrBin.recycle(); } catch (Throwable ignored) { }
+		if (chosen != null && chosen != work) {
+			try { chosen.recycle(); } catch (Throwable ignored) { }
 		}
 		if (scale != 1f) {
 			Bitmap back = Bitmap.createScaledBitmap(out, w, h, true);
