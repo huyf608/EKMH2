@@ -42,6 +42,17 @@ jobs:
           cp target/aarch64-linux-android/release/librustzstd.so ../jniLibs/arm64-v8a/
           ls -l ../jniLibs/arm64-v8a/librustzstd.so
 
+      - name: 下载 PP-OCRv5 server 识别模型
+        run: |
+          set -e
+          DST=app/src/main/assets/paddleocr/ch_PP-OCRv5_rec_server.onnx
+          mkdir -p app/src/main/assets/paddleocr
+          if [ ! -s "$DST" ] || [ "$(stat -c%s "$DST")" -lt 80000000 ]; then
+            curl -fsSL --retry 5 --retry-delay 3 -o "$DST" "https://hf-mirror.com/m92/rapidocr-pp-ocrv5-server-onnx/resolve/main/ch_PP-OCRv5_rec_server.onnx" \
+              || curl -fsSL --retry 5 --retry-delay 3 -o "$DST" "https://huggingface.co/m92/rapidocr-pp-ocrv5-server-onnx/resolve/main/ch_PP-OCRv5_rec_server.onnx"
+          fi
+          ls -l "$DST"
+
       - name: 构建 APK
         run: |
           chmod +x ./gradlew

@@ -40,12 +40,12 @@ public class PaddleOcr {
 			opts.setIntraOpNumThreads(th);
 			TranslateHelper.log("PaddleOCR 线程数=" + th);
 			det = env.createSession(copyAsset(c, "paddleocr/ch_PP-OCRv4_det_infer.onnx"), opts);
-			rec = env.createSession(copyAsset(c, "paddleocr/ch_PP-OCRv4_rec_infer.onnx"), opts);
+			rec = env.createSession(copyAsset(c, "paddleocr/ch_PP-OCRv5_rec_server.onnx"), opts);
 
 			dict = new ArrayList<String>();
 			dict.add("");
 			BufferedReader br = new BufferedReader(new InputStreamReader(
-					c.getAssets().open("paddleocr/ppocr_keys_v1.txt"), "UTF-8"));
+					c.getAssets().open("paddleocr/ppocrv5_dict.txt"), "UTF-8"));
 			String s;
 			while ((s = br.readLine()) != null) dict.add(s);
 			dict.add(" ");
