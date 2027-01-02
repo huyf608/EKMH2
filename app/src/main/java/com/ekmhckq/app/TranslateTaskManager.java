@@ -84,15 +84,20 @@ public final class TranslateTaskManager {
 		notifyChanged();
 	}
 
-	public static void enqueue(Context c, String title, List<File> src, File outDir) {
+	public static Task enqueue(Context c, String title, List<File> src, File outDir) {
+		Task ret = null;
 		synchronized (tasks) {
 			for (Task t : tasks) {
-				if (t.active() && t.outDir.equals(outDir)) return;   // 同目录任务已在队列
+				if (t.active() && t.outDir.equals(outDir)) { ret = t; break; }   // 同目录任务已在队列
 			}
-			tasks.add(new Task(title, new ArrayList<File>(src), outDir));
+			if (ret == null) {
+				ret = new Task(title, new ArrayList<File>(src), outDir);
+				tasks.add(ret);
+			}
 		}
 		startWorker(c.getApplicationContext());
 		notifyChanged();
+		return ret;
 	}
 
 	private static void startWorker(final Context app) {

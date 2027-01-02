@@ -48,7 +48,7 @@ public class TranslatedImagesActivity extends Activity {
 		root.addView(desc);
 
 		TextView clear = new TextView(this);
-		clear.setText("清理翻译缓存（包含翻译后的图片）");
+		clear.setText("删除");
 		clear.setTextColor(0xFFE5484D);
 		clear.setTextSize(14);
 		clear.setPadding(0, pad / 2, 0, pad / 2);

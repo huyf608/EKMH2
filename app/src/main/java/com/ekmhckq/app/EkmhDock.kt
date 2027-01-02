@@ -67,10 +67,10 @@ fun installDock(view: ComposeView, dark: Boolean, onSelect: (Int) -> Unit) {
                 ImageVector.vectorResource(R.drawable.ic_tab_import),
                 ImageVector.vectorResource(R.drawable.ic_tab_settings)
             )
-            // 有后台任务时，底栏追加「处理 xx%」项
+            // 固定「处理任务」项（有任务时显示百分比）
             val hasTask = EkmhDockState.taskCount > 0
-            val labels = if (hasTask) baseLabels + ("处理 " + EkmhDockState.taskPercent + "%") else baseLabels
-            val icons: List<ImageVector> = if (hasTask) baseIcons + baseIcons[1] else baseIcons
+            val labels = baseLabels + (if (hasTask) "处理 " + EkmhDockState.taskPercent + "%" else "处理任务")
+            val icons: List<ImageVector> = baseIcons + baseIcons[2]
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                 if (floating) {
                     val backdrop = rememberLayerBackdrop()

@@ -764,7 +764,13 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 	private void showTaskProgressDialog() {
 		java.util.List<TranslateTaskManager.Task> list = TranslateTaskManager.getTasks();
 		if (list.isEmpty()) {
-			UiDialog.confirm(this, "处理进度", "当前没有任务", "关闭", "关闭", null, null);
+			UiDialog.confirm(this, "处理任务", "当前没有任务。\n已翻译的图片与清理缓存可在下方打开。",
+					"清理缓存", "关闭",
+					new Runnable() {
+						@Override public void run() {
+							startActivity(new android.content.Intent(MainActivity.this, TranslatedImagesActivity.class));
+						}
+					}, null);
 			return;
 		}
 		StringBuilder sb = new StringBuilder();
@@ -775,9 +781,12 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 				sb.append("  ").append(t.currentName);
 			sb.append("\n");
 		}
-		UiDialog.confirm(this, "处理进度", sb.toString(), "关闭", "关闭",
+		UiDialog.confirm(this, "处理任务", sb.toString() + "\n点「清理缓存」可选择性删除已翻译图片缓存", "清理缓存", "关闭",
 				new Runnable() {
-					@Override public void run() { updateDockTaskState(); }
+					@Override public void run() {
+						startActivity(new android.content.Intent(MainActivity.this, TranslatedImagesActivity.class));
+						updateDockTaskState();
+					}
 				},
 				new Runnable() {
 					@Override public void run() { updateDockTaskState(); }

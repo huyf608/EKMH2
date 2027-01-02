@@ -884,17 +884,45 @@ public class ReaderActivity extends Activity {
 			});
 		}
 
-		// 繁体 → 简体：无需下载模型，直接逐页处理
-		new Thread(new Runnable() {
-			@Override
-			public void run() {
-				ui.post(new Runnable() {
-					@Override
-					public void run() { msg.setText("正在转换（繁体 → 简体）…"); }
-				});
-				startPageTranslate(src, chapterDir, d, bar, msg, pct, bg);
+		// 交给后台队列（串行处理），弹窗只读取进度；点「后台处理」后弹窗消失但任务继续
+		final TranslateTaskManager.Task task = TranslateTaskManager.enqueue(this, chapterDir.getName(), src, outDir);
+		final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+		final boolean[] finished = {false};
+		Runnable tick = new Runnable() {
+			@Override public void run() {
+				if (finished[0]) return;
+				try {
+					int p = task.percent();
+					bar.setIndeterminate(false);
+					bar.setMax(100);
+					bar.setProgress(p);
+					pct.setText(p + "%");
+					msg.setText("正在转换 " + task.done + "/" + task.total + "：" + task.currentName);
+				} catch (Throwable ignored) { }
+				if (!task.active()) {
+					finished[0] = true;
+					try { d.dismiss(); } catch (Throwable ignored) { }
+					if (!"完成".equals(task.status)) { toast("转换失败"); return; }
+					if (bg[0]) {
+						TranslateDoneBanner.show(ReaderActivity.this, chapterDir.getName(), chapterDir);
+						return;
+					}
+					try {
+						List<File> outs = new ArrayList<File>();
+						for (File f : src) outs.add(new File(outDir, baseName(f.getName()) + ".png"));
+						originalPages = new ArrayList<File>(src);
+						pages.clear();
+						pages.addAll(outs);
+						translated = true;
+						refreshPages();
+						toast("已显示译文（繁→简），再点一次可切回原图");
+					} catch (Throwable ignored) { }
+					return;
+				}
+				h.postDelayed(this, 300);
 			}
-		}).start();
+		};
+		h.post(tick);
 	}
 
 	/** 逐页转换（繁 → 简） */

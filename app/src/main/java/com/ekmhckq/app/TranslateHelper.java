@@ -302,6 +302,15 @@ public class TranslateHelper {
 		}
 	}
 
+	private static boolean hasKana(String s) {
+		for (int i = 0; i < s.length(); ) {
+			int cp = s.codePointAt(i);
+			if (cp >= 0x3040 && cp <= 0x30FF) return true;
+			i += Character.charCount(cp);
+		}
+		return false;
+	}
+
 	private static boolean hasCjk(String s) {
 		for (int i = 0; i < s.length(); ) {
 			int cp = s.codePointAt(i);
@@ -376,11 +385,13 @@ public class TranslateHelper {
 	private static void drawOne(Bitmap out, Canvas canvas, Paint bg2, Paint tp, Context ctx, String raw, Rect box) {
 		if (raw == null || raw.isEmpty()) return;
 		if (!hasCjk(raw)) return;
+		if (hasKana(raw)) return;                       // 日文假名结果不画
 		if (box == null || box.width() < 6 || box.height() < 6) return;
 		String simp = T2sConverter.convert(ctx, raw);
 		if (simp == null) simp = raw;
 		simp = simp.trim();
 		if (simp.isEmpty()) return;
+		if (simp.equals(raw.trim())) return;            // 没有可转换的繁体 → 不覆盖（避免无字处误识）
 		Rect tight = refineCover(out, box);
 		Rect cover = tight != null ? tight : box;
 		if (cover.width() < 6 || cover.height() < 6) return;
