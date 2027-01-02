@@ -846,65 +846,15 @@ public class ReaderActivity extends Activity {
 		d.setCancelable(false);
 		d.show();
 
-		// 后台准备模型（找不到就下载），就绪后再逐页翻译
+		// 繁体 → 简体：无需下载模型，直接逐页处理
 		new Thread(new Runnable() {
 			@Override
 			public void run() {
-				if (TranslateHelper.llamaReady) {
-					startPageTranslate(src, chapterDir, d, bar, msg, pct);
-					return;
-				}
 				ui.post(new Runnable() {
 					@Override
-					public void run() { msg.setText("正在准备翻译模型…"); }
+					public void run() { msg.setText("正在转换（繁体 → 简体）…"); }
 				});
-				// M2M：模型在 Download/DSH-Go/m2m/，存在则直接加载，缺则下载
-				final File m2mDir = new File(M2mModels.DIR);
-				final File encF = new File(m2mDir, "encoder_model.onnx");
-				final File decF = new File(m2mDir, "decoder_model.onnx");
-				if (encF.exists() && decF.exists()) {
-					ui.post(new Runnable() {
-						@Override
-						public void run() { msg.setText("正在加载 M2M 翻译模型…"); bar.setIndeterminate(true); }
-					});
-					if (!M2mTranslator.init(ReaderActivity.this)) {
-						ui.post(new Runnable() {
-							@Override
-							public void run() { msg.setText("M2M 加载失败：" + M2mTranslator.lastError()); }
-						});
-					}
-					startPageTranslate(src, chapterDir, d, bar, msg, pct);
-					return;
-				}
-				M2mModels.ensure(ReaderActivity.this, new M2mModels.Callback() {
-					@Override public void onProgress(final long done, final long total, final String name) {
-						ui.post(new Runnable() {
-							@Override
-							public void run() {
-								int pctV = total > 0 ? (int) (done * 100 / total) : 0;
-								bar.setIndeterminate(false);
-								bar.setMax(100);
-								bar.setProgress(pctV);
-								pct.setText(pctV + "%");
-								msg.setText("正在下载 " + name + " " + (done >> 20) + " / " + (total >> 20) + " MB");
-							}
-						});
-					}
-					@Override public void onDone(File dir) {
-						ui.post(new Runnable() {
-							@Override
-							public void run() { msg.setText("正在加载 M2M 翻译模型…"); bar.setIndeterminate(true); }
-						});
-						M2mTranslator.init(ReaderActivity.this);
-						startPageTranslate(src, chapterDir, d, bar, msg, pct);
-					}
-					@Override public void onError(final String m) {
-						ui.post(new Runnable() {
-							@Override
-							public void run() { d.dismiss(); toast(m); }
-						});
-					}
-				});
+				startPageTranslate(src, chapterDir, d, bar, msg, pct);
 			}
 		}).start();
 	}
