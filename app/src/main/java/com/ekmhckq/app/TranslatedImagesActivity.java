@@ -49,9 +49,18 @@ public class TranslatedImagesActivity extends Activity {
 
 		TextView clear = new TextView(this);
 		clear.setText("删除");
-		clear.setTextColor(0xFFE5484D);
-		clear.setTextSize(14);
-		clear.setPadding(0, pad / 2, 0, pad / 2);
+		clear.setTextColor(0xFFFF3B30);
+		clear.setTextSize(15);
+		clear.setBackground(UiTheme.button(this));
+		int hp = (int) (20 * getResources().getDisplayMetrics().density + 0.5f);
+		int vp = (int) (10 * getResources().getDisplayMetrics().density + 0.5f);
+		clear.setPadding(hp, vp, hp, vp);
+		clear.setGravity(android.view.Gravity.CENTER);
+		android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(
+				android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+				android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+		clp.topMargin = pad / 4; clp.bottomMargin = pad / 3;
+		clear.setLayoutParams(clp);
 		clear.setOnClickListener(new View.OnClickListener() {
 			@Override public void onClick(View v) { clearCache(); }
 		});

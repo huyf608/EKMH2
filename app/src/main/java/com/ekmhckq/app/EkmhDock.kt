@@ -69,8 +69,9 @@ fun installDock(view: ComposeView, dark: Boolean, onSelect: (Int) -> Unit) {
             )
             // 固定「处理任务」项（有任务时显示百分比）
             val hasTask = EkmhDockState.taskCount > 0
-            val labels = baseLabels + (if (hasTask) "处理 " + EkmhDockState.taskPercent + "%" else "处理任务")
-            val icons: List<ImageVector> = baseIcons + baseIcons[2]
+            val taskLabel = if (hasTask) "处理 " + EkmhDockState.taskPercent + "%" else "处理任务"
+            val labels = baseLabels.take(3) + taskLabel + baseLabels.drop(3)
+            val icons: List<ImageVector> = baseIcons.take(3) + baseIcons[2] + baseIcons.drop(3)
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                 if (floating) {
                     val backdrop = rememberLayerBackdrop()
