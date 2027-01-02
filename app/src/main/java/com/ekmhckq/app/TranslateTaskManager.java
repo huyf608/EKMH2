@@ -135,6 +135,7 @@ public final class TranslateTaskManager {
 							});
 							cur.status = "完成";
 							TranslatedImages.touch(cur.outDir);
+							TranslatedImages.packageZip(app, cur.outDir, cur.outDir.getName());
 						} catch (Throwable t) {
 							cur.status = "失败";
 						}

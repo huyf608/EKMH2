@@ -5,6 +5,8 @@ import android.content.Context;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /** 翻译后的图片（缓存）：缓存保留期内可保存到 Download/DSH-Go/已翻译图片，过期自动消失 */
 public final class TranslatedImages {
@@ -17,6 +19,77 @@ public final class TranslatedImages {
 
 	public static File root(Context c) {
 		return new File(c.getCacheDir(), "translated");
+	}
+
+	/** 倒计时私有目录（不显示；放 未保存xxx章节.zip + 时间戳标记；到期强清） */
+	public static File pendingDir(Context c) {
+		File d = new File(c.getFilesDir(), "translated_pending");
+		d.mkdirs();
+		return d;
+	}
+
+	/** 已保存私有目录（放 已保存xxx章节.zip） */
+	public static File savedDir(Context c) {
+		File d = new File(c.getFilesDir(), "translated_saved");
+		d.mkdirs();
+		return d;
+	}
+
+	public static File pendingZip(Context c, String name) {
+		return new File(pendingDir(c), "未保存" + name + ".zip");
+	}
+
+	public static File savedZip(Context c, String name) {
+		return new File(savedDir(c), "已保存" + name + ".zip");
+	}
+
+	public static boolean isSaved(Context c, String name) {
+		return savedZip(c, name).exists();
+	}
+
+	/** 把某章译文打包为 未保存xxx章节.zip（含时间戳标记 = 文件修改时间） */
+	public static void packageZip(Context c, File outDir, String name) {
+		try {
+			File zip = pendingZip(c, name);
+			if (zip.exists()) { zip.setLastModified(System.currentTimeMillis()); return; }
+			File[] fs = outDir.listFiles();
+			if (fs == null) return;
+			ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(zip));
+			for (File f : fs) {
+				if (!f.isFile() || !f.getName().endsWith(".png")) continue;
+				zos.putNextEntry(new ZipEntry(f.getName()));
+				FileInputStream in = new FileInputStream(f);
+				byte[] buf = new byte[1 << 16];
+				int n;
+				while ((n = in.read(buf)) > 0) zos.write(buf, 0, n);
+				in.close();
+				zos.closeEntry();
+			}
+			zos.close();
+		} catch (Throwable ignored) { }
+	}
+
+	/** 保存：从未保存 zip 移到已保存目录并改名 已保存xxx章节.zip */
+	public static boolean saveChapter(Context c, String name) {
+		try {
+			File p = pendingZip(c, name);
+			if (!p.exists()) return isSaved(c, name);
+			File s = savedZip(c, name);
+			if (s.exists()) s.delete();
+			if (p.renameTo(s)) return true;
+			// 跨目录 rename 失败则复制
+			FileInputStream in = new FileInputStream(p);
+			FileOutputStream out = new FileOutputStream(s);
+			byte[] buf = new byte[1 << 16];
+			int n;
+			while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+			in.close();
+			out.close();
+			p.delete();
+			return s.exists();
+		} catch (Throwable t) {
+			return false;
+		}
 	}
 
 	/** 标记该目录为刚生成（刷新倒计时） */
@@ -39,8 +112,24 @@ public final class TranslatedImages {
 		return "还剩 " + m + " 分";
 	}
 
-	/** 清理过期译文目录 */
+	/** 清理过期译文目录 + 到期的未保存 zip */
 	public static void purgeExpired(Context c) {
+		try {
+			long now0 = System.currentTimeMillis();
+			File[] zs = pendingDir(c).listFiles();
+			if (zs != null) for (File z : zs) {
+				if (z.isFile() && now0 - z.lastModified() > KEEP_MS) {
+					// 到期强清：未保存 zip 及其缓存译文
+					String nm = z.getName();
+					if (nm.startsWith("未保存") && nm.endsWith(".zip")) {
+						String ch = nm.substring(3, nm.length() - 4);
+						File cd = new File(root(c), ch);
+						if (cd.isDirectory()) deleteDir(cd);
+					}
+					z.delete();
+				}
+			}
+		} catch (Throwable ignored) { }
 		try {
 			File[] ds = root(c).listFiles();
 			if (ds == null) return;

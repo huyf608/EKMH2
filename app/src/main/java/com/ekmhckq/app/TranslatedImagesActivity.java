@@ -18,12 +18,31 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+import android.os.Handler;
+import android.os.Looper;
+import android.text.SpannableStringBuilder;
+import android.text.style.ForegroundColorSpan;
+
 /** 「翻译后的图片」界面：列出已翻译章节（带首图封面），支持清理翻译缓存 */
 public class TranslatedImagesActivity extends Activity {
 
 	private final List<File> dirs = new ArrayList<File>();
+	private final List<TextView> rainbowViews = new ArrayList<TextView>();
 	private BaseAdapter adapter;
 	private TextView empty;
+	private final Handler rainbowHandler = new Handler(Looper.getMainLooper());
+	private final Runnable rainbowTick = new Runnable() {
+		@Override public void run() {
+			float t = (System.currentTimeMillis() % 1600) / 1600f * 360f;
+			int c = android.graphics.Color.HSVToColor(new float[]{t, 0.85f, 1f});
+			for (TextView v : rainbowViews) { try { v.setTextColor(c); } catch (Throwable ignored) { } }
+			rainbowHandler.postDelayed(this, 60);
+		}
+	};
+
+	private int dp(float v) {
+		return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+	}
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -108,12 +127,57 @@ public class TranslatedImagesActivity extends Activity {
 				name.setTextColor(UiTheme.text(TranslatedImagesActivity.this));
 				name.setTextSize(15);
 				texts.addView(name);
+				final String nm = dir.getName();
+				final boolean saved = TranslatedImages.isSaved(TranslatedImagesActivity.this, nm);
 				TextView sub = new TextView(TranslatedImagesActivity.this);
-				sub.setText(TranslatedImages.countdown(dir) + " · " + countPng(dir) + " 张");
-				sub.setTextColor(UiTheme.sub(TranslatedImagesActivity.this));
+				if (saved) {
+					sub.setText("已保存 · " + countPng(dir) + " 张");
+					sub.setTextColor(UiTheme.sub(TranslatedImagesActivity.this));
+				} else {
+					SpannableStringBuilder ssb = new SpannableStringBuilder();
+					ssb.append("请在 ");
+					int st = ssb.length();
+					ssb.append(TranslatedImages.countdown(dir));
+					ssb.setSpan(new ForegroundColorSpan(0xFFFF3B30), st, ssb.length(), 0);
+					ssb.append(" 结束前保存 · " + countPng(dir) + " 张");
+					sub.setText(ssb);
+					sub.setTextColor(UiTheme.sub(TranslatedImagesActivity.this));
+				}
 				sub.setTextSize(12);
 				texts.addView(sub);
 				row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+				// 右侧保存按钮（保存后变动态彩色/已保存）
+				final TextView saveBtn = new TextView(TranslatedImagesActivity.this);
+				saveBtn.setText(saved ? "已保存" : "保存");
+				saveBtn.setTextSize(13);
+				saveBtn.setGravity(android.view.Gravity.CENTER);
+				saveBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
+				saveBtn.setBackground(UiTheme.button(TranslatedImagesActivity.this));
+				if (saved) {
+					saveBtn.setTextColor(0xFFFF3B30);
+					rainbowViews.add(saveBtn);
+				} else {
+					saveBtn.setTextColor(UiTheme.accent(TranslatedImagesActivity.this));
+					saveBtn.setOnClickListener(new View.OnClickListener() {
+						@Override public void onClick(View v) {
+							boolean ok = TranslatedImages.saveChapter(TranslatedImagesActivity.this, nm);
+							if (!ok) {
+								// 尚无 zip（旧缓存）则先打包再保存
+								TranslatedImages.packageZip(TranslatedImagesActivity.this, dir, nm);
+								ok = TranslatedImages.saveChapter(TranslatedImagesActivity.this, nm);
+							}
+							if (ok) {
+								Toast.makeText(TranslatedImagesActivity.this,
+										"已保存为 已保存" + nm + ".zip", Toast.LENGTH_SHORT).show();
+								refresh();
+							} else {
+								Toast.makeText(TranslatedImagesActivity.this, "保存失败", Toast.LENGTH_SHORT).show();
+							}
+						}
+					});
+				}
+				row.addView(saveBtn);
 
 				row.setOnClickListener(new View.OnClickListener() {
 					@Override public void onClick(View v) { open(p); }
@@ -130,6 +194,14 @@ public class TranslatedImagesActivity extends Activity {
 	protected void onResume() {
 		super.onResume();
 		refresh();
+		rainbowHandler.removeCallbacks(rainbowTick);
+		rainbowHandler.post(rainbowTick);
+	}
+
+	@Override
+	protected void onPause() {
+		super.onPause();
+		rainbowHandler.removeCallbacks(rainbowTick);
 	}
 
 	private void refresh() {
@@ -140,6 +212,7 @@ public class TranslatedImagesActivity extends Activity {
 			for (File d : ds) if (d.isDirectory() && countPng(d) > 0) dirs.add(d);
 		}
 		empty.setVisibility(dirs.isEmpty() ? View.VISIBLE : View.GONE);
+		rainbowViews.clear();
 		if (adapter != null) adapter.notifyDataSetChanged();
 	}
 
