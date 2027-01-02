@@ -134,7 +134,7 @@ public class TranslateHelper {
 		boolean fast = false;
 		try { fast = UiTheme.fastMode(ctx); } catch (Throwable ignored) { }
 		// 识别率拉满：高清 + 多候选（原图/Otsu 二值化；高性能模式再多试 2000px 尺度）取中文字数最多
-		float[] targets = fast ? new float[]{3000f, 2000f} : new float[]{3000f};
+		float[] targets = fast ? new float[]{4000f, 3000f, 2000f} : new float[]{3000f};
 		float ocrScale = 1f;
 		int candW = work.getWidth(), candH = work.getHeight();
 		Bitmap chosen = null;
@@ -199,7 +199,7 @@ public class TranslateHelper {
 		int mlScore = cjkScore(blocks);
 		log("候选：MLKit=" + mlScore + " Paddle=" + plScore);
 
-		if (pl != null && plScore >= mlScore) {
+		if (pl != null && plScore > mlScore) {
 			for (PaddleOcr.Line l : pl) {
 				if (l == null || l.text == null) continue;
 				drawOne(out, canvas, bg2, tp, ctx, l.text.trim(), l.box);
