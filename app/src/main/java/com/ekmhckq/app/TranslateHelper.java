@@ -199,7 +199,7 @@ public class TranslateHelper {
 		int mlScore = cjkScore(blocks);
 		log("候选：MLKit=" + mlScore + " Paddle=" + plScore);
 
-		if (pl != null && plScore > mlScore) {
+		if (pl != null && plScore >= mlScore) {
 			for (PaddleOcr.Line l : pl) {
 				if (l == null || l.text == null) continue;
 				drawOne(out, canvas, bg2, tp, ctx, l.text.trim(), l.box);
