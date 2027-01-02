@@ -794,8 +794,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 	}
 
 	private void selectTab(int which) {
-		if (which == 4) {
-			// 底栏「处理进度」：显示后台任务进度对话框，不切换页面
+		if (which == 3) {
+			// 底栏「处理任务」（设置前）：显示后台任务进度对话框，不切换页面
 			try { EkmhDockState.INSTANCE.setSelected(currentTab); } catch (Throwable ignored) { }
 			showTaskProgressDialog();
 			return;
@@ -805,19 +805,19 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 		pageImported.setVisibility(which == 0 ? View.VISIBLE : View.GONE);
 		pageBook.setVisibility(which == 1 ? View.VISIBLE : View.GONE);
 		pageImport.setVisibility(which == 2 ? View.VISIBLE : View.GONE);
-		pageSettings.setVisibility(which == 3 ? View.VISIBLE : View.GONE);
+		pageSettings.setVisibility(which == 4 ? View.VISIBLE : View.GONE);
 		View settingsScroll = findViewById(R.id.page_settings_scroll);
-		if (settingsScroll != null) settingsScroll.setVisibility(which == 3 ? View.VISIBLE : View.GONE);
+		if (settingsScroll != null) settingsScroll.setVisibility(which == 4 ? View.VISIBLE : View.GONE);
 
 		if (which == 1) loadBooks();
-		if (which == 3) {
+		if (which == 4) {
 			try {
 				if (tvThreadsValue != null) {
 					tvThreadsValue.setText(UiTheme.fastMode(this)
 							? UiTheme.fastThreads(this) + " ›" : "2（固定）");
 				}
 			} catch (Throwable t) {
-				TranslateHelper.log("selectTab(3) 异常: " + t);
+				TranslateHelper.log("selectTab(4) 异常: " + t);
 			}
 		}
 		if (which == 0) loadImages();
@@ -826,7 +826,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 		try { updateDockTaskState(); updateTranslatedLabel(); } catch (Throwable ignored) { }
 		if (which == 1) setHeader("册", BookStore.load(this).size() + " 本");
 		if (which == 2) setHeader("导入", "");
-		if (which == 3) { setHeader("设置", ""); applySettingsTheme(); }
+		if (which == 4) { setHeader("设置", ""); applySettingsTheme(); }
 
 		tint(which);
 	}
@@ -834,7 +834,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 	/** which：0=已导入 1=册 2=设置 3=导入 */
 	private void tint(int which) {
 		int on = COLOR_ON, off = dark ? 0xFF7C7C88 : 0xFF9AA0AA;
-		boolean imported = which == 0, book = which == 1, set = which == 3, imp = which == 2;
+		boolean imported = which == 0, book = which == 1, set = which == 4, imp = which == 2;
 
 		icImported.setColorFilter(imported ? on : off, PorterDuff.Mode.SRC_IN);
 		lbImported.setTextColor(imported ? on : off);
@@ -1343,8 +1343,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 	private void pickByX(float x) {
 		int w = navBar.getWidth();
 		if (w <= 0) return;
-		int idx = (int) (x * 4 / w);
-		selectTab(Math.max(0, Math.min(3, idx)));
+		int idx = (int) (x * 5 / w);
+		selectTab(Math.max(0, Math.min(4, idx)));
 	}
 
 	/** 统一深色确认弹窗 */
