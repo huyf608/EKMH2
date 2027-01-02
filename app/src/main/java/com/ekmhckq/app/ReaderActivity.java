@@ -213,6 +213,12 @@ public class ReaderActivity extends Activity {
 
 		openChapter(chapter);
 
+		if (getIntent().getBooleanExtra("showTranslated", false)) {
+			list.post(new Runnable() {
+				@Override public void run() { openTranslator(); }
+			});
+		}
+
 		int page = getIntent().getIntExtra("page", 0);
 		if (page > 0) {
 			final int target = page;
@@ -824,6 +830,24 @@ public class ReaderActivity extends Activity {
 
 		final List<File> src = new ArrayList<File>(pages);
 		final File chapterDir = archives.get(chapter);
+		final File outDir = new File(getCacheDir(), "translated/" + chapterDir.getName());
+		// 已有完整译文缓存 → 直接显示
+		java.util.List<File> cached = new ArrayList<File>();
+		int have = 0;
+		for (File f : src) {
+			File t = new File(outDir, baseName(f.getName()) + ".png");
+			if (t.exists() && t.length() >= 1024) have++;
+			cached.add(t);
+		}
+		if (have >= src.size()) {
+			originalPages = new ArrayList<File>(src);
+			pages.clear();
+			pages.addAll(cached);
+			translated = true;
+			refreshPages();
+			toast("已显示译文（繁→简），再点一次可切回原图");
+			return;
+		}
 		// 深色主题进度对话框
 		final android.app.Dialog d = new android.app.Dialog(this);
 		d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
@@ -846,6 +870,20 @@ public class ReaderActivity extends Activity {
 		d.setCancelable(false);
 		d.show();
 
+		// 「后台处理」按钮：弹窗消失但继续处理（完成后顶部横幅提示）
+		final boolean[] bg = {false};
+		android.widget.TextView bgBtn = (android.widget.TextView) pv.findViewById(R.id.progress_bg);
+		if (bgBtn != null) {
+			bgBtn.setTextColor(UiTheme.accent(this));
+			bgBtn.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					bg[0] = true;
+					try { d.dismiss(); } catch (Throwable ignored) { }
+					toast("已转入后台处理，完成后会提示");
+				}
+			});
+		}
+
 		// 繁体 → 简体：无需下载模型，直接逐页处理
 		new Thread(new Runnable() {
 			@Override
@@ -854,7 +892,7 @@ public class ReaderActivity extends Activity {
 					@Override
 					public void run() { msg.setText("正在转换（繁体 → 简体）…"); }
 				});
-				startPageTranslate(src, chapterDir, d, bar, msg, pct);
+				startPageTranslate(src, chapterDir, d, bar, msg, pct, bg);
 			}
 		}).start();
 	}
@@ -862,7 +900,8 @@ public class ReaderActivity extends Activity {
 	/** 逐页转换（繁 → 简） */
 	private void startPageTranslate(final List<File> src, final File chapterDir,
 			final android.app.Dialog d, final android.widget.ProgressBar bar,
-			final android.widget.TextView msg, final android.widget.TextView pct) {
+			final android.widget.TextView msg, final android.widget.TextView pct,
+			final boolean[] bg) {
 		new Thread(new Runnable() {
 			@Override
 			public void run() {
@@ -891,6 +930,10 @@ public class ReaderActivity extends Activity {
 							toast("转换失败");
 							return;
 						}
+						if (bg[0]) {
+							TranslateDoneBanner.show(ReaderActivity.this, chapterDir.getName(), chapterDir);
+							return;
+						}
 						originalPages = new ArrayList<File>(src);
 						pages.clear();
 						pages.addAll(outs);
@@ -903,6 +946,11 @@ public class ReaderActivity extends Activity {
 				});
 			}
 		}).start();
+	}
+
+	private static String baseName(String n) {
+		int i = n.lastIndexOf('.');
+		return i > 0 ? n.substring(0, i) : n;
 	}
 
 	/** 换图后重新测量并刷新列表 */

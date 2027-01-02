@@ -254,34 +254,23 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 					getSharedPreferences("ekmhckq", 0).edit()
 							.putBoolean("translate_enabled", v).apply();
 					Toast.makeText(MainActivity.this,
-							v ? "已开启：阅读页底部会出现「翻译」" : "已关闭图片翻译",
+							v ? "已开启：阅读页底部会出现「繁→简」" : "已关闭图片翻译（繁→简）",
 							Toast.LENGTH_SHORT).show();
 				}
 			});
 		}
 
-		// 翻译要用 Download 里的模型，需要「所有文件访问」权限
-		if (android.os.Build.VERSION.SDK_INT >= 30
-				&& !android.os.Environment.isExternalStorageManager()) {
-			UiDialog.confirm(this, "需要文件访问权限",
-					"翻译功能要读取 Download 里的模型文件（.gguf）。\n\n点「去设置」后，请选择「允许管理所有文件」。",
-					"去设置", "稍后", new Runnable() {
-						@Override
-						public void run() {
-							try {
-								android.content.Intent i = new android.content.Intent(
-										android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-										android.net.Uri.parse("package:" + getPackageName()));
-								startActivity(i);
-							} catch (Throwable t) {
-								try {
-									startActivity(new android.content.Intent(
-											android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-								} catch (Throwable ignored) { }
-							}
-						}
-					});
+		// 翻译后的图片（保存/倒计时）设置行
+		View rowTranslated = findViewById(R.id.row_translated);
+		if (rowTranslated != null) {
+			rowTranslated.setOnClickListener(new View.OnClickListener() {
+				@Override public void onClick(View v) {
+					startActivity(new android.content.Intent(MainActivity.this, TranslatedImagesActivity.class));
+				}
+			});
+			updateTranslatedLabel();
 		}
+
 
 		tvBg = (TextView) findViewById(R.id.tv_bg);
 		tvBgValue = (TextView) findViewById(R.id.tv_bg_value);
@@ -408,6 +397,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 		addModSettingsRows();
 		applyTheme();
 		setupComposeDock();
+		translateTaskListenerSetup();
 	}
 
 	/** Mod 动态设置项（settings_items）：点击输入，保存到 pref；同步主题 UI */
@@ -675,6 +665,13 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 		}
 	}
 
+	private void translateTaskListenerSetup() {
+		try {
+			TranslateTaskManager.addListener(taskListener);
+			updateDockTaskState();
+		} catch (Throwable ignored) { }
+	}
+
 	private void setupComposeDock() {
 		try {
 			View nav = findViewById(R.id.nav_bar);
@@ -699,7 +696,101 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 		}
 	}
 
+	private void updateTranslatedLabel() {
+		try {
+			TranslatedImages.purgeExpired(this);
+			int n = TranslatedImages.countImages(this);
+			TextView tv = (TextView) findViewById(R.id.tv_translated_value);
+			if (tv != null) tv.setText(n + " 张 ›");
+		} catch (Throwable ignored) { }
+	}
+
+	private static boolean hasPng(File d) {
+		File[] fs = d.listFiles();
+		if (fs == null) return false;
+		for (File f : fs) if (f.isFile() && f.getName().endsWith(".png")) return true;
+		return false;
+	}
+
+	private void showTranslatedDialog() {
+		TranslatedImages.purgeExpired(this);
+		final File root = TranslatedImages.root(this);
+		File[] ds = root.listFiles();
+		final java.util.List<File> dirs = new java.util.ArrayList<File>();
+		if (ds != null) for (File d : ds) if (d.isDirectory() && hasPng(d)) dirs.add(d);
+		if (dirs.isEmpty()) {
+			UiDialog.confirm(this, "翻译后的图片", "被翻译后的图片支持直接保存。\n\n当前没有已翻译的图片。",
+					"关闭", "关闭", null, null);
+			return;
+		}
+		StringBuilder sb = new StringBuilder();
+		sb.append("被翻译后的图片支持直接保存。\n但是会有保存倒计时（根据缓存保留时间），没有在倒计时内保存则会消失。\n\n");
+		for (File d : dirs)
+			sb.append(d.getName()).append("：").append(TranslatedImages.countdown(d)).append("\n");
+		UiDialog.confirm(this, "翻译后的图片", sb.toString(), "全部保存", "关闭",
+				new Runnable() {
+					@Override public void run() {
+						StoragePerm.ensure(MainActivity.this, "保存翻译后的图片到 Download", new Runnable() {
+							@Override public void run() {
+								int n = 0;
+								for (File d : dirs) n += TranslatedImages.saveAll(d, d.getName());
+								updateTranslatedLabel();
+								Toast.makeText(MainActivity.this,
+										"已保存 " + n + " 张到 Download/DSH-Go/已翻译图片", Toast.LENGTH_SHORT).show();
+							}
+						});
+					}
+				},
+				new Runnable() {
+					@Override public void run() { updateTranslatedLabel(); }
+				});
+	}
+
+	private final TranslateTaskManager.Listener taskListener = new TranslateTaskManager.Listener() {
+		@Override public void onTasksChanged() {
+			runOnUiThread(new Runnable() {
+				@Override public void run() { updateDockTaskState(); }
+			});
+		}
+	};
+
+	private void updateDockTaskState() {
+		try {
+			EkmhDockState.INSTANCE.setTaskCount(TranslateTaskManager.activeCount());
+			EkmhDockState.INSTANCE.setTaskPercent(TranslateTaskManager.activePercent());
+		} catch (Throwable ignored) { }
+	}
+
+	private void showTaskProgressDialog() {
+		java.util.List<TranslateTaskManager.Task> list = TranslateTaskManager.getTasks();
+		if (list.isEmpty()) {
+			UiDialog.confirm(this, "处理进度", "当前没有任务", "关闭", "关闭", null, null);
+			return;
+		}
+		StringBuilder sb = new StringBuilder();
+		for (TranslateTaskManager.Task t : list) {
+			sb.append(t.title).append("：").append(t.status).append("  ")
+					.append(t.percent()).append("%（").append(t.done).append("/").append(t.total).append("）");
+			if (t.currentName != null && !t.currentName.isEmpty() && "转换中".equals(t.status))
+				sb.append("  ").append(t.currentName);
+			sb.append("\n");
+		}
+		UiDialog.confirm(this, "处理进度", sb.toString(), "关闭", "关闭",
+				new Runnable() {
+					@Override public void run() { updateDockTaskState(); }
+				},
+				new Runnable() {
+					@Override public void run() { updateDockTaskState(); }
+				});
+	}
+
 	private void selectTab(int which) {
+		if (which == 4) {
+			// 底栏「处理进度」：显示后台任务进度对话框，不切换页面
+			try { EkmhDockState.INSTANCE.setSelected(currentTab); } catch (Throwable ignored) { }
+			showTaskProgressDialog();
+			return;
+		}
 		try { EkmhDockState.INSTANCE.setSelected(which); } catch (Throwable ignored) { }
 		currentTab = which;
 		pageImported.setVisibility(which == 0 ? View.VISIBLE : View.GONE);
@@ -720,7 +811,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 				TranslateHelper.log("selectTab(3) 异常: " + t);
 			}
 		}
-		if (which == 0) setHeader("已导入", archives.size() + " 个");
+		if (which == 0) loadImages();
+		if (which == 1) loadBooks();
+		// 每次切换底栏都刷新 UI 状态
+		try { updateDockTaskState(); updateTranslatedLabel(); } catch (Throwable ignored) { }
 		if (which == 1) setHeader("册", BookStore.load(this).size() + " 本");
 		if (which == 2) setHeader("导入", "");
 		if (which == 3) { setHeader("设置", ""); applySettingsTheme(); }
@@ -1708,6 +1802,16 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 		((TextView) findViewById(R.id.tv_translate)).setTextColor(cText);
 		((TextView) findViewById(R.id.tv_translate_desc)).setTextColor(cSub);
 		findViewById(R.id.row_translate).setBackground(cardBg());
+		try {
+			View rt = findViewById(R.id.row_translated);
+			if (rt != null) rt.setBackground(cardBg());
+			TextView tvTr = (TextView) findViewById(R.id.tv_translated);
+			TextView tvTrDesc = (TextView) findViewById(R.id.tv_translated_desc);
+			TextView tvTrVal = (TextView) findViewById(R.id.tv_translated_value);
+			if (tvTr != null) tvTr.setTextColor(cText);
+			if (tvTrDesc != null) tvTrDesc.setTextColor(cSub);
+			if (tvTrVal != null) tvTrVal.setTextColor(cSub);
+		} catch (Throwable ignored) { }
 		((TextView) findViewById(R.id.tv_update)).setTextColor(cText);
 		((TextView) findViewById(R.id.tv_update_value)).setTextColor(cSub);
 		((TextView) findViewById(R.id.tv_update_hint)).setTextColor(cSub);
@@ -2187,11 +2291,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 			}
 		} catch (Throwable ignored) { }
 		if (pageBook != null && pageBook.getVisibility() == View.VISIBLE) loadBooks();
-		if (pageImported != null && pageImported.getVisibility() == View.VISIBLE) loadImages();
+		loadImages();
+		updateDockTaskState();
+		updateTranslatedLabel();
 	}
 
 	@Override
 	protected void onDestroy() {
+		try { TranslateTaskManager.removeListener(taskListener); } catch (Throwable ignored) { }
 		if (pool != null) pool.shutdownNow();
 		if (cache != null) cache.evictAll();
 		super.onDestroy();

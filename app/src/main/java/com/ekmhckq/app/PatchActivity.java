@@ -66,8 +66,16 @@ public class PatchActivity extends Activity {
 			@Override public void onClick(View v) { refresh(); }
 		});
 
+		// 读取 /sdcard 的 Mod 目录需要「所有文件访问」，仅在此处按需申请
+		StoragePerm.ensure(this, "Mod 补丁目录", null);
 		refresh();
 		UiTheme.applySystemBars(this);
+	}
+
+	@Override
+	protected void onResume() {
+		super.onResume();
+		if (StoragePerm.granted(this)) refresh();
 	}
 
 	private void pickImportFile() {

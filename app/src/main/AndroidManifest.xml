@@ -68,6 +68,10 @@
             android:name=".ThemeSettingsActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".TranslatedImagesActivity"
+            android:exported="false" />
+
         <!-- 更好的启动动画（内嵌马达触发器） -->
         <activity
             android:name=".MotorActivity"

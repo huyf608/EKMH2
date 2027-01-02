@@ -34,6 +34,8 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 /** Compose 底栏状态（Kotlin <-> Java 桥接） */
 object EkmhDockState {
     var selected by mutableIntStateOf(0)
+    var taskCount by mutableIntStateOf(0)
+    var taskPercent by mutableIntStateOf(0)
 }
 
 /**
@@ -53,18 +55,22 @@ fun installDock(view: ComposeView, dark: Boolean, onSelect: (Int) -> Unit) {
             val prefs = remember { ctx.getSharedPreferences("ekmhckq", 0) }
             val floating = prefs.getBoolean("dock_floating", true)
             val blur = prefs.getBoolean("dock_blur", true) && prefs.getBoolean("dock_liquid", true)
-            val labels = listOf(
+            val baseLabels = listOf(
                 prefs.getString("dock_text_0", "已导入") ?: "已导入",
                 prefs.getString("dock_text_1", "册") ?: "册",
                 prefs.getString("dock_text_2", "导入") ?: "导入",
                 prefs.getString("dock_text_3", "设置") ?: "设置"
             )
-            val icons: List<ImageVector> = listOf(
+            val baseIcons: List<ImageVector> = listOf(
                 ImageVector.vectorResource(R.drawable.ic_tab_imported),
                 ImageVector.vectorResource(R.drawable.ic_tab_book),
                 ImageVector.vectorResource(R.drawable.ic_tab_import),
                 ImageVector.vectorResource(R.drawable.ic_tab_settings)
             )
+            // 有后台任务时，底栏追加「处理 xx%」项
+            val hasTask = EkmhDockState.taskCount > 0
+            val labels = if (hasTask) baseLabels + ("处理 " + EkmhDockState.taskPercent + "%") else baseLabels
+            val icons: List<ImageVector> = if (hasTask) baseIcons + baseIcons[1] else baseIcons
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                 if (floating) {
                     val backdrop = rememberLayerBackdrop()

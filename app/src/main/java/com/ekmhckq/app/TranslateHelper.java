@@ -131,21 +131,58 @@ public class TranslateHelper {
 			work = Bitmap.createScaledBitmap(src, (int) (w * scale), (int) (h * scale), true);
 		}
 
-		// 只保留两种排版识别：
-		// 1) 横排：从左到右（直接识别）
-		// 2) 竖排：从上到下（旋转 90°/270° 后识别，取行数最多的方向）
-		List<Text.TextBlock> blocks = recognize(zh, work, 1);
+		// 识别率拉满：高清放大 + 多候选（原图 / Otsu 二值化）取识别中文字数最多的结果
+		float ocrScale = 1f;
+		Bitmap ocrBase = work;
+		Bitmap ocrBin = null;
+		{
+			int mw = Math.max(work.getWidth(), work.getHeight());
+			if (mw > 0 && mw < 3000) {
+				ocrScale = 3000f / mw;
+				if (ocrScale > 4f) ocrScale = 4f;
+				ocrBase = Bitmap.createScaledBitmap(work,
+						(int) (work.getWidth() * ocrScale), (int) (work.getHeight() * ocrScale), true);
+			}
+			ocrBin = binarizeOtsu(ocrBase);
+		}
+		List<Text.TextBlock> blocks = recognize(zh, ocrBase, 1);
 		int rot = 0;
 		int lines = countLines(blocks);
-		if (lines < 3) {
+		int score = cjkScore(blocks);
+		if (ocrBin != null) {
+			List<Text.TextBlock> b2 = recognize(zh, ocrBin, 1);
+			int sc2 = cjkScore(b2);
+			if (sc2 > score) {
+				blocks = b2;
+				lines = countLines(b2);
+				score = sc2;
+			}
+		}
+		Bitmap ocrBmp = ocrBase;
+		// 仅当原方向没有任何文字时，才用旋转 90/270° 的方式尝试竖排
+		if (lines == 0) {
 			for (int deg : new int[]{90, 270}) {
-				Bitmap rb = rotate(work, deg);
+				Bitmap rb = rotate(ocrBase, deg);
 				List<Text.TextBlock> b2 = recognize(zh, rb, 1);
 				int n = countLines(b2);
 				if (n > lines) {
 					blocks = b2;
 					lines = n;
 					rot = deg;
+				}
+			}
+			// 竖排再试二值化旋转图
+			if (lines == 0 && ocrBin != null) {
+				for (int deg : new int[]{90, 270}) {
+					Bitmap rb = rotate(ocrBin, deg);
+					List<Text.TextBlock> b2 = recognize(zh, rb, 1);
+					int n = countLines(b2);
+					if (n > lines) {
+						blocks = b2;
+						lines = n;
+						rot = deg;
+						ocrBmp = ocrBin;
+					}
 				}
 			}
 		}
@@ -157,55 +194,51 @@ public class TranslateHelper {
 		Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
 		tp.setColor(Color.WHITE);
 
-		for (Text.TextBlock blk : blocks) {
-			for (Text.Line line : blk.getLines()) {
-				String raw = line.getText().trim();
-				if (raw.isEmpty()) continue;
-				if (!hasCjk(raw)) continue;
-
-				// 用行内元素的外接框（比 line.boundingBox 更贴合文字），提高覆盖精度
-				Rect box = unionElements(line);
-				if (box == null) box = line.getBoundingBox();
-				if (box == null || box.width() < 6 || box.height() < 6) continue;
-				if (rot != 0) box = unrotate(box, rot, out.getWidth(), out.getHeight());
-				if (box.height() < 6 || box.width() < 10) continue;
-
-				String simp = T2sConverter.convert(ctx, raw);
-				if (simp == null) simp = raw;
-				simp = simp.trim();
-				if (simp.isEmpty()) continue;
-
-				statLines++;
-				log("  行: " + raw + " -> " + simp + " box=" + box);
-
-				// 精准覆盖框：按文字实际排版方向补少量边距（横排按行高，竖排按行宽）
-				boolean vertical = box.height() > box.width() * 1.35f;
-				int padH, padV;
-				if (vertical) {
-					padH = Math.max(2, box.width() / 8);
-					padV = Math.max(3, box.width() / 6);
-				} else {
-					padH = Math.max(3, box.height() / 8);
-					padV = Math.max(2, box.height() / 8);
-				}
-				Rect cover = new Rect(
-						Math.max(0, box.left - padH), Math.max(0, box.top - padV),
-						Math.min(out.getWidth(), box.right + padH),
-						Math.min(out.getHeight(), box.bottom + padV));
-				if (cover.width() < 8 || cover.height() < 6) continue;
-
-				int bgColor = sampleBackground(out, box);
-				bg2.setColor(bgColor);
-				canvas.drawRect(cover, bg2);
-				tp.setColor(luminance(bgColor) > 140 ? Color.BLACK : Color.WHITE);
-
-				if (vertical) {
-					drawVerticalFit(canvas, simp, cover, tp);
-				} else {
-					drawWrappedFit(canvas, simp, cover, tp);
-				}
-				statTranslated++;
+		// 另一候选：PaddleOCR（DBNet 检测 + CTC 识别），与 ML Kit 结果按中文字数取更优
+		List<PaddleOcr.Line> pl = null;
+		int plScore = 0;
+		try {
+			if (PaddleOcr.init(ctx)) {
+				pl = PaddleOcr.ocr(work);
+				if (pl != null) for (PaddleOcr.Line l : pl) plScore += l.text == null ? 0 : countCjk(l.text);
 			}
+		} catch (Throwable t) {
+			log("paddle err: " + t);
+		}
+		int mlScore = cjkScore(blocks);
+		log("候选：MLKit=" + mlScore + " Paddle=" + plScore);
+
+		if (pl != null && plScore > mlScore) {
+			for (PaddleOcr.Line l : pl) {
+				if (l == null || l.text == null) continue;
+				drawOne(out, canvas, bg2, tp, ctx, l.text.trim(), l.box);
+			}
+		} else {
+			for (Text.TextBlock blk : blocks) {
+				for (Text.Line line : blk.getLines()) {
+					String raw = line.getText().trim();
+					if (raw.isEmpty()) continue;
+					if (!hasCjk(raw)) continue;
+					Rect box = line.getBoundingBox();
+					if (box == null) box = unionElements(line);
+					if (box == null || box.width() < 6 || box.height() < 6) continue;
+					if (rot != 0) {
+						if (ocrBmp == ocrBase) box = unrotate(box, rot, ocrBase.getWidth(), ocrBase.getHeight());
+						else box = unrotate(box, rot, ocrBin.getWidth(), ocrBin.getHeight());
+					}
+					if (ocrScale != 1f) {
+						box = new Rect((int) (box.left / ocrScale), (int) (box.top / ocrScale),
+								(int) (box.right / ocrScale), (int) (box.bottom / ocrScale));
+					}
+					drawOne(out, canvas, bg2, tp, ctx, raw, box);
+				}
+			}
+		}
+		if (ocrBase != work) {
+			try { ocrBase.recycle(); } catch (Throwable ignored) { }
+		}
+		if (ocrBin != null) {
+			try { ocrBin.recycle(); } catch (Throwable ignored) { }
 		}
 		if (scale != 1f) {
 			Bitmap back = Bitmap.createScaledBitmap(out, w, h, true);
@@ -213,6 +246,44 @@ public class TranslateHelper {
 			return back;
 		}
 		return out;
+	}
+
+	/**
+	 * 用「墨迹」把覆盖框收紧到文字像素的外接框（与框外背景色差异明显的像素）。
+	 * 用于修复艺术字/大行框导致覆盖一大片的问题；找不到墨迹则回退原框。
+	 */
+	private static Rect refineCover(Bitmap img, Rect box) {
+		try {
+			int l = Math.max(0, box.left - 2), t = Math.max(0, box.top - 2);
+			int r = Math.min(img.getWidth() - 1, box.right + 2);
+			int b = Math.min(img.getHeight() - 1, box.bottom + 2);
+			if (r - l < 6 || b - t < 6) return box;
+			int bg = sampleBackground(img, box);
+			int br = (bg >> 16) & 0xFF, bgc = (bg >> 8) & 0xFF, bb = bg & 0xFF;
+			int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, maxX = -1, maxY = -1;
+			int span = Math.min(r - l, b - t);
+			int step = Math.max(1, span / 120);
+			for (int y = t; y <= b; y += step) {
+				for (int x = l; x <= r; x += step) {
+					int c = img.getPixel(x, y);
+					int cr = (c >> 16) & 0xFF, cg = (c >> 8) & 0xFF, cb = c & 0xFF;
+					int d = Math.abs(cr - br) + Math.abs(cg - bgc) + Math.abs(cb - bb);
+					if (d > 90) {
+						if (x < minX) minX = x;
+						if (x > maxX) maxX = x;
+						if (y < minY) minY = y;
+						if (y > maxY) maxY = y;
+					}
+				}
+			}
+			if (maxX < 0 || maxX - minX < 4 || maxY - minY < 4) return box;
+			int m = Math.max(2, Math.min(maxX - minX, maxY - minY) / 12);
+			return new Rect(Math.max(0, minX - m), Math.max(0, minY - m),
+					Math.min(img.getWidth() - 1, maxX + m),
+					Math.min(img.getHeight() - 1, maxY + m));
+		} catch (Throwable t) {
+			return box;
+		}
 	}
 
 	/** 行内所有元素的外接框（精准覆盖用） */
@@ -239,6 +310,109 @@ public class TranslateHelper {
 			i += Character.charCount(cp);
 		}
 		return false;
+	}
+
+	/** Otsu 二值化（提高对比度，利于 OCR） */
+	private static Bitmap binarizeOtsu(Bitmap src) {
+		try {
+			int w = src.getWidth(), h = src.getHeight();
+			if (w <= 0 || h <= 0) return null;
+			int n = w * h;
+			int[] px = new int[n];
+			src.getPixels(px, 0, w, 0, 0, w, h);
+			int[] gray = new int[n];
+			int[] hist = new int[256];
+			long sum = 0;
+			for (int i = 0; i < n; i++) {
+				int c = px[i];
+				int g = (((c >> 16) & 0xFF) * 299 + ((c >> 8) & 0xFF) * 587 + (c & 0xFF) * 114) / 1000;
+				gray[i] = g;
+				hist[g]++;
+				sum += g * (long) hist[g] / Math.max(1, hist[g]);
+			}
+			// 重新计算 sum（避免上面写错）
+			sum = 0;
+			for (int g = 0; g < 256; g++) sum += (long) g * hist[g];
+			long total = n;
+			long wB = 0, sumB = 0;
+			double bestVar = -1;
+			int thr = 128;
+			for (int t = 0; t < 256; t++) {
+				wB += hist[t];
+				if (wB == 0) continue;
+				long wF = total - wB;
+				if (wF == 0) break;
+				sumB += (long) t * hist[t];
+				double mB = (double) sumB / wB;
+				double mF = (double) (sum - sumB) / wF;
+				double var = (double) wB * wF * (mB - mF) * (mB - mF);
+				if (var > bestVar) {
+					bestVar = var;
+					thr = t;
+				}
+			}
+			int[] out = new int[n];
+			for (int i = 0; i < n; i++) out[i] = gray[i] <= thr ? 0xFF000000 : 0xFFFFFFFF;
+			Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+			b.setPixels(out, 0, w, 0, 0, w, h);
+			return b;
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	private static int countCjk(String s) {
+		int n = 0;
+		if (s == null) return 0;
+		for (int i = 0; i < s.length(); ) {
+			int cp = s.codePointAt(i);
+			if ((cp >= 0x4E00 && cp <= 0x9FFF) || (cp >= 0x3400 && cp <= 0x4DBF)) n++;
+			i += Character.charCount(cp);
+		}
+		return n;
+	}
+
+	/** 画一行：繁→简 + 墨迹收紧覆盖 + 自适应字号 */
+	private static void drawOne(Bitmap out, Canvas canvas, Paint bg2, Paint tp, Context ctx, String raw, Rect box) {
+		if (raw == null || raw.isEmpty()) return;
+		if (!hasCjk(raw)) return;
+		if (box == null || box.width() < 6 || box.height() < 6) return;
+		String simp = T2sConverter.convert(ctx, raw);
+		if (simp == null) simp = raw;
+		simp = simp.trim();
+		if (simp.isEmpty()) return;
+		Rect tight = refineCover(out, box);
+		Rect cover = tight != null ? tight : box;
+		if (cover.width() < 6 || cover.height() < 6) return;
+		statLines++;
+		log("  行: " + raw + " -> " + simp + " box=" + box + " cover=" + cover);
+		int bgColor = sampleBackground(out, box);
+		bg2.setColor(bgColor);
+		canvas.drawRect(cover, bg2);
+		tp.setColor(luminance(bgColor) > 140 ? Color.BLACK : Color.WHITE);
+		boolean vertical = cover.height() > cover.width() * 1.25f;
+		if (vertical) {
+			drawVerticalFit(canvas, simp, cover, tp);
+		} else {
+			drawWrappedFit(canvas, simp, cover, tp);
+		}
+		statTranslated++;
+	}
+
+	/** 识别结果里中文字符数（用于从多候选中选最优） */
+	private static int cjkScore(List<Text.TextBlock> blocks) {
+		int n = 0;
+		for (Text.TextBlock b : blocks) {
+			for (Text.Line l : b.getLines()) {
+				String t = l.getText();
+				for (int i = 0; i < t.length(); ) {
+					int cp = t.codePointAt(i);
+					if ((cp >= 0x4E00 && cp <= 0x9FFF) || (cp >= 0x3400 && cp <= 0x4DBF)) n++;
+					i += Character.charCount(cp);
+				}
+			}
+		}
+		return n;
 	}
 
 	private static int countLines(List<Text.TextBlock> blocks) {
@@ -358,9 +532,9 @@ public class TranslateHelper {
 
 	/** 横排：按宽度换行，自动收缩字号使其在覆盖框内 */
 	private static void drawWrappedFit(Canvas c, String text, Rect box, Paint p) {
-		float size = Math.min(box.height() * 0.9f, 96f);
+		float size = Math.min(box.height() * 0.92f, 96f);
 		size = Math.max(8f, size);
-		for (int guard = 0; guard < 24; guard++) {
+		for (int guard = 0; guard < 48; guard++) {
 			p.setTextSize(size);
 			if (wrappedHeight(text, box.width() - 4, p) <= box.height() || size <= 8f) break;
 			size -= 1f;
