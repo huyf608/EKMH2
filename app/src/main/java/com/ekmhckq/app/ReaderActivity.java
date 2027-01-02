@@ -807,10 +807,10 @@ public class ReaderActivity extends Activity {
 		super.onDestroy();
 	}
 
-	/** 内置翻译：当前章节逐张翻成中文图，再点一次切回原图 */
+	/** 内置繁→简：当前章节逐张把繁体转成简体，再点一次切回原图 */
 	private void openTranslator() {
 		if (pages.isEmpty()) {
-			toast("还没有可翻译的页面");
+			toast("还没有可转换的页面");
 			return;
 		}
 		if (translated && originalPages != null && !originalPages.isEmpty()) {
@@ -859,7 +859,7 @@ public class ReaderActivity extends Activity {
 		}).start();
 	}
 
-	/** 逐页翻译（模型已就绪，或回退 ML Kit） */
+	/** 逐页转换（繁 → 简） */
 	private void startPageTranslate(final List<File> src, final File chapterDir,
 			final android.app.Dialog d, final android.widget.ProgressBar bar,
 			final android.widget.TextView msg, final android.widget.TextView pct) {
@@ -878,7 +878,7 @@ public class ReaderActivity extends Activity {
 										bar.setMax(total);
 										bar.setProgress(index + 1);
 										pct.setText((index + 1) * 100 / Math.max(1, total) + "%");
-										msg.setText("正在翻译 " + (index + 1) + "/" + total + "：" + name);
+										msg.setText("正在转换 " + (index + 1) + "/" + total + "：" + name);
 									}
 								});
 							}
@@ -888,7 +888,7 @@ public class ReaderActivity extends Activity {
 					public void run() {
 						try { d.dismiss(); } catch (Throwable ignored) { }
 						if (outs == null || outs.isEmpty()) {
-							toast("翻译失败");
+							toast("转换失败");
 							return;
 						}
 						originalPages = new ArrayList<File>(src);

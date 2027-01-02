@@ -101,7 +101,7 @@
             <TextView
                 android:id="@+id/nav_translate"
                 style="@style/ReaderNav"
-                android:text="翻译"
+                android:text="繁→简"
                 android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
