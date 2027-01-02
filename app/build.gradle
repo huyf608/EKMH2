@@ -63,7 +63,7 @@ android {
 
 dependencies {
     
-    implementation 'com.google.mlkit:text-recognition-chinese:16.0.0'   // 中文（繁/简）模型打包在 APK
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'   // 中文（繁/简）模型打包在 APK
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.0'   // PaddleOCR（检测+识别）
     implementation 'com.google.android.material:material:1.12.0'
     // mod 脚本引擎（JS → Java/Android 任意 API）
