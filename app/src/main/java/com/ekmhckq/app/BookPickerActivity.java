@@ -113,12 +113,14 @@ public class BookPickerActivity extends Activity {
 						if (used.contains(d.getAbsolutePath())) continue;
 						File[] fs = d.listFiles();
 						if (fs == null) continue;
+						boolean hasMedia = false, hasVideo = false;
 						for (File f : fs) {
-							if (f.isFile() && !f.getName().startsWith(".")) {
-								all.add(d);
-								break;
-							}
+							if (!f.isFile() || f.getName().startsWith(".")) continue;
+							hasMedia = true;
+							if (ArchiveImporter.isVideoName(f.getName())) { hasVideo = true; break; }
 						}
+						// 视频不允许组成册（动图/图片可以）
+						if (hasMedia && !hasVideo) all.add(d);
 					}
 					Collections.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
 

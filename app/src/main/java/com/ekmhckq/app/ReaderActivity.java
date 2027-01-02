@@ -5,6 +5,10 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.ImageDecoder;
+import android.graphics.drawable.AnimatedImageDrawable;
+import android.graphics.drawable.Drawable;
+import android.media.MediaPlayer;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
@@ -19,7 +23,9 @@ import android.widget.BaseAdapter;
 import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.SeekBar;
+import android.widget.MediaController;
 import android.widget.TextView;
+import android.widget.VideoView;
 import android.widget.Toast;
 
 import java.io.File;
@@ -650,7 +656,18 @@ public class ReaderActivity extends Activity {
 
 	// ==================== 列表 ====================
 
+	private static boolean isVideo(File f) {
+		return f != null && ArchiveImporter.isVideoName(f.getName());
+	}
+
+	private static boolean isAnimatedImage(File f) {
+		if (f == null) return false;
+		String n = f.getName().toLowerCase();
+		return n.endsWith(".gif") || n.endsWith(".webp") || n.endsWith(".apng");
+	}
+
 	private int[] measureSize(File f) {
+		if (isVideo(f)) return new int[]{16, 9};
 		BitmapFactory.Options o = new BitmapFactory.Options();
 		o.inJustDecodeBounds = true;
 		BitmapFactory.decodeFile(f.getAbsolutePath(), o);
@@ -682,20 +699,63 @@ public class ReaderActivity extends Activity {
 
 		@Override
 		public View getView(int position, View convert, ViewGroup parent) {
+			final File f = pages.get(position);
+			final int rowH = Math.max(1, heights.get(position));
+			if (isVideo(f)) {
+				final VideoView vv;
+				if (convert instanceof VideoView) {
+					vv = (VideoView) convert;
+				} else {
+					vv = new VideoView(ReaderActivity.this);
+					MediaController mc = new MediaController(ReaderActivity.this);
+					mc.setAnchorView(vv);
+					vv.setMediaController(mc);
+				}
+				vv.setLayoutParams(new AbsListView.LayoutParams(width, rowH));
+				vv.setBackgroundColor(Color.BLACK);
+				vv.setVideoPath(f.getAbsolutePath());
+				vv.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+					@Override public void onPrepared(MediaPlayer mp) {
+						mp.setLooping(false);
+						vv.start();
+					}
+				});
+				return vv;
+			}
 			ImageView iv;
-			if (convert == null) {
+			if (convert instanceof ImageView) {
+				iv = (ImageView) convert;
+			} else {
 				iv = new ImageView(ReaderActivity.this);
 				iv.setScaleType(ImageView.ScaleType.FIT_XY);
-			} else {
-				iv = (ImageView) convert;
 			}
-			iv.setLayoutParams(new AbsListView.LayoutParams(width,
-					Math.max(1, heights.get(position))));
+			iv.setLayoutParams(new AbsListView.LayoutParams(width, rowH));
 			iv.setBackgroundColor(night ? Color.BLACK : Color.WHITE);
 
-			final File f = pages.get(position);
 			final String key = f.getAbsolutePath();
 			iv.setTag(key);
+
+			// 动图（GIF / WebP / APNG）：用 ImageDecoder 播放动画
+			if (isAnimatedImage(f)) {
+				iv.setImageDrawable(null);
+				try {
+					ImageDecoder.Source src = ImageDecoder.createSource(f);
+					Drawable d = ImageDecoder.decodeDrawable(src, new ImageDecoder.OnHeaderDecodedListener() {
+						@Override public void onHeaderDecoded(ImageDecoder dec, ImageDecoder.ImageInfo info, ImageDecoder.Source source) {
+							int iw = info.getSize().getWidth();
+							int ih = info.getSize().getHeight();
+							if (iw > 0 && iw > width * 2) {
+								dec.setTargetSize(width * 2, Math.max(1, Math.round(ih * (width * 2f) / iw)));
+							}
+						}
+					});
+					iv.setImageDrawable(d);
+					if (d instanceof AnimatedImageDrawable) ((AnimatedImageDrawable) d).start();
+				} catch (Throwable t) {
+					iv.setImageBitmap(previews.get(key));
+				}
+				return iv;
+			}
 
 			Bitmap b = cache.get(key);
 			if (b != null) {
@@ -736,6 +796,7 @@ public class ReaderActivity extends Activity {
 	 * 没有就用原图解一张 360px 的并写回磁盘，以后不再解 PNG。
 	 */
 	private Bitmap thumbFor(File f) {
+		if (isVideo(f)) return null;
 		try {
 			File tf = thumbFile(f);
 			if (tf.exists()) {
@@ -758,6 +819,7 @@ public class ReaderActivity extends Activity {
 
 	/** 确保某页有预览图（没有就排进小图线程） */
 	private void ensurePreview(final File f) {
+		if (isVideo(f)) return;
 		final String key = f.getAbsolutePath();
 		if (previews.get(key) != null) return;
 		thumbPool.execute(new Runnable() {
@@ -828,7 +890,12 @@ public class ReaderActivity extends Activity {
 			return;
 		}
 
-		final List<File> src = new ArrayList<File>(pages);
+		final List<File> src = new ArrayList<File>();
+		for (File pg : pages) if (!isVideo(pg)) src.add(pg);
+		if (src.isEmpty()) {
+			toast("本章没有可翻译的图片");
+			return;
+		}
 		final File chapterDir = archives.get(chapter);
 		final File outDir = new File(getCacheDir(), "translated/" + chapterDir.getName());
 		// 已有完整译文缓存 → 直接显示

@@ -39,6 +39,11 @@ public final class ArchiveImporter {
 			"jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif"
 	));
 
+	/** 支持导入的视频格式 */
+	private static final Set<String> VIDEO_EXT = new HashSet<String>(Arrays.asList(
+			"mp4", "m4v", "mkv", "webm", "mov", "3gp", "3g2", "avi", "flv", "ts", "m2ts", "wmv", "mpg", "mpeg", "ogv"
+	));
+
 	/** 高性能模式：大缓冲，默认关闭 */
 	public static volatile boolean FAST = false;
 	/** 解压线程数（高性能模式：3 ~ CPU 核数） */
@@ -233,7 +238,7 @@ public final class ArchiveImporter {
 			java.util.LinkedHashMap<String, int[]> map = new java.util.LinkedHashMap<String, int[]>();
 			org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry e;
 			while ((e = zf.getNextEntry()) != null) {
-				if (e.isDirectory() || !isImage(e.getName())) continue;
+				if (e.isDirectory() || !isMedia(e.getName())) continue;
 				String dir = parentDir(e.getName());
 				int[] v = map.get(dir);
 				if (v == null) {
@@ -268,7 +273,7 @@ public final class ArchiveImporter {
 			zf = new org.apache.commons.compress.archivers.sevenz.SevenZFile(f);
 			org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry e;
 			while ((e = zf.getNextEntry()) != null) {
-				if (e.isDirectory() || !isImage(e.getName())) continue;
+				if (e.isDirectory() || !isMedia(e.getName())) continue;
 				if (!accept(e.getName(), filter, prefix)) continue;
 
 				File dst = uniqueFile(out, baseName(e.getName()));
@@ -387,7 +392,7 @@ public final class ArchiveImporter {
 						name = longName;
 						longName = null;
 					}
-					if (isImage(name) && size > 0) {
+					if (isMedia(name) && size > 0) {
 						String dir = parentDir(name);
 						int[] v = map.get(dir);
 						if (v == null) {
@@ -421,7 +426,7 @@ public final class ArchiveImporter {
 		try {
 			java.util.LinkedHashMap<String, int[]> map = new java.util.LinkedHashMap<String, int[]>();
 			for (ZipLite.Entry e : ZipLite.list(f)) {
-				if (e.name.endsWith("/") || !isImage(e.name)) continue;
+				if (e.name.endsWith("/") || !isMedia(e.name)) continue;
 				String dir = parentDir(e.name);
 				int[] v = map.get(dir);
 				if (v == null) {
@@ -513,7 +518,7 @@ public final class ArchiveImporter {
 			java.util.zip.ZipEntry e;
 			while ((e = zin.getNextEntry()) != null) {
 				String n = e.getName();
-				if (n.endsWith("/") || !isImage(n)) continue;
+				if (n.endsWith("/") || !isMedia(n)) continue;
 				String top = n.contains("/") ? n.substring(0, n.indexOf('/')) : "";
 				int[] v = map.get(top);
 				if (v == null) {
@@ -765,7 +770,7 @@ public final class ArchiveImporter {
 
 		int result;
 		// 直接选了一张图片：原样存进本章目录
-		if (isImageBytes(head)) {
+		if (isImageBytes(head) || isImage(name) || isVideoName(name)) {
 			FileInputStream in = new FileInputStream(tmp);
 			try {
 				save(in, outDir, name);
@@ -864,7 +869,7 @@ public final class ArchiveImporter {
 		return EncryptedZip.extract(f, password, new EncryptedZip.Sink() {
 			@Override
 			public boolean accept(String name) {
-				return isImage(name) && ArchiveImporter.accept(name, filter, prefix);
+				return isMedia(name) && ArchiveImporter.accept(name, filter, prefix);
 			}
 
 			@Override
@@ -904,7 +909,7 @@ public final class ArchiveImporter {
 			java.util.zip.ZipEntry ze;
 			byte[] buf = new byte[8192];
 			while ((ze = zin.getNextEntry()) != null) {
-				if (ze.isDirectory() || !isImage(ze.getName())) continue;
+				if (ze.isDirectory() || !isMedia(ze.getName())) continue;
 				File dst = uniqueFile(out, baseName(ze.getName()));
 				OutputStream os = new FileOutputStream(dst);
 				try {
@@ -930,7 +935,7 @@ public final class ArchiveImporter {
 		List<ZipLite.Entry> all = ZipLite.list(f);
 		List<ZipLite.Entry> targets = new ArrayList<ZipLite.Entry>();
 		for (ZipLite.Entry e : all) {
-			if (e.name.endsWith("/") || !isImage(e.name)) continue;
+			if (e.name.endsWith("/") || !isMedia(e.name)) continue;
 			if (!accept(e.name, filter, prefix)) continue;
 			targets.add(e);
 		}
@@ -1129,7 +1134,7 @@ public final class ArchiveImporter {
 				longName = null;
 			}
 
-			if (isImage(name) && size > 0 && accept(name, filter, prefix)) {
+			if (isMedia(name) && size > 0 && accept(name, filter, prefix)) {
 				if (extract(in, out, name, size)) {
 					n++;
 					if (p != null) p.onEntry(name, n);
@@ -1195,6 +1200,18 @@ public final class ArchiveImporter {
 		return IMAGE_EXT.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT));
 	}
 
+	public static boolean isVideoName(String name) {
+		if (name == null) return false;
+		int dot = name.lastIndexOf('.');
+		if (dot < 0) return false;
+		return VIDEO_EXT.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT));
+	}
+
+	/** 图片（含动图）或视频 */
+	private static boolean isMedia(String name) {
+		return isImage(name) || isVideoName(name);
+	}
+
 	private static boolean isImageBytes(byte[] b) {
 		if (b.length < 4) return false;
 		if ((b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8) return true;              // JPEG
@@ -1208,8 +1225,17 @@ public final class ArchiveImporter {
 		if (b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p') {
 			String brand = new String(b, 8, 4);
 			return brand.startsWith("hei") || brand.startsWith("hev")
-					|| brand.startsWith("mif1") || brand.startsWith("avif");
+					|| brand.startsWith("mif1") || brand.startsWith("avif")
+					|| brand.startsWith("isom") || brand.startsWith("mp4") || brand.startsWith("qt");
 		}
+		// WebM / MKV (EBML)
+		if (b.length >= 4 && (b[0] & 0xFF) == 0x1A && (b[1] & 0xFF) == 0x45
+				&& (b[2] & 0xFF) == 0xDF && (b[3] & 0xFF) == 0xA3) return true;
+		// AVI (RIFF....AVI )
+		if (b.length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+				&& b[8] == 'A' && b[9] == 'V' && b[10] == 'I') return true;
+		// FLV
+		if (b[0] == 'F' && b[1] == 'L' && b[2] == 'V') return true;
 		return false;
 	}
 
